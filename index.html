@@ -209,7 +209,7 @@
 <body>
 
 <div class="topbar no-print">
-  <div class="brand"><span class="logo">ACR</span> Primadera</div>
+  <div class="brand"><img id="brandLogo" alt="Primadera" style="width:30px; height:30px; border-radius:50%; display:none;"> Primadera</div>
   <nav class="tabs">
     <button data-view="dashboard" class="active">Tablero</button>
     <button data-view="wizard">ACR nuevo / editar</button>
@@ -326,7 +326,7 @@
           </div>
           <div>
             <div class="field"><label>Ocurrencias del mismo modo de falla este mes calendario</label><input type="number" min="0" id="f_ocurrencias_mes"></div>
-            <div class="field"><label>Costo total de reparación (COP)</label><input type="number" min="0" id="f_costo"></div>
+            <div class="field"><label>Costo total de reparación (COP)</label><input type="text" inputmode="numeric" placeholder="0" id="f_costo" oninput="formatCostoInput(this)"></div>
             <div class="field"><label>Horas de indisponibilidad (esta ocurrencia)</label><input type="number" min="0" step="0.1" id="f_horas"></div>
           </div>
         </div>
@@ -416,13 +416,28 @@
       </div>
       <div class="card">
         <div class="card-title">Lluvia de ideas</div>
+        <div class="card-sub"><b>¿Qué es una idea aquí?</b> Cualquier causa posible o hipótesis que proponga el equipo, sin filtrar ni evaluar todavía si es correcta — se listan todas primero (sin juzgarlas) y después se seleccionan las más probables para investigar. Ej: "El sensor pudo dañarse por humedad", "Puede que el operario no haya seguido el instructivo".</div>
         <div id="ideasBox"></div>
         <button class="btn btn-sm" id="btnAddIdea">+ agregar idea</button>
       </div>
       <div class="card">
         <div class="card-title">5 Porqués</div>
-        <div class="card-sub">Encadena cada respuesta con el siguiente "¿por qué?" hasta llegar a una causa raíz sostenible.</div>
+        <div class="card-sub">Encadena cada respuesta con el siguiente "¿por qué?" hasta llegar a una causa raíz sostenible (no te quedes en el primer "por qué", esa suele ser la causa aparente, no la raíz).</div>
+        <div class="callout">
+          <b>Ejemplo de un "por qué":</b><br>
+          1. ¿Por qué se detuvo la prensa? R/ Porque el sensor de presión no envió la señal.<br>
+          2. ¿Por qué el sensor no envió la señal? R/ Porque estaba tapado con residuo de aceite.<br>
+          3. ¿Por qué estaba tapado? R/ Porque el sistema de filtración no lo protege.<br>
+          4. ¿Por qué el sistema de filtración no lo protege? R/ Porque no estaba contemplado en el diseño original.<br>
+          5. ¿Por qué no estaba contemplado? R/ Porque no existía un procedimiento de revisión de sensores críticos al instalar el equipo.
+        </div>
         <div id="porquesBox"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Árbol Lógico de Fallas</div>
+        <div class="card-sub">Parte del evento tope (la falla) y baja por niveles hasta las causas básicas, usando puertas lógicas: <b>Y (AND)</b> si todas las causas del nivel deben ocurrir a la vez para producir el efecto, <b>O (OR)</b> si basta con que ocurra una sola.</div>
+        <div class="table-wrap"><table id="arbolTable"></table></div>
+        <button class="btn btn-sm" id="btnAddArbol">+ agregar rama</button>
       </div>
     </div>
 
@@ -442,6 +457,7 @@
       <div class="card">
         <div class="card-title">7. Plan de acción</div>
         <div class="card-sub">Acciones correctivas, preventivas o de mejora, con responsable, fecha e indicador de eficacia.</div>
+        <div class="callout"><b>¿Qué es el "Indicador"?</b> Es la métrica objetiva con la que vas a comprobar que la acción funcionó — no la acción en sí. Ej: si la acción es "cambiar el sensor de presión", el indicador podría ser "0 paradas por falla de sensor en 60 días" o "MTBF del equipo ≥ 150 h". Debe ser medible, no una descripción de la tarea.</div>
         <div class="table-wrap"><table id="accionesTable"></table></div>
         <button class="btn btn-sm" id="btnAddAccion">+ agregar acción</button>
       </div>
@@ -451,6 +467,7 @@
     <div class="wizard-step" data-step="8">
       <div class="card">
         <div class="card-title">8. Seguimiento</div>
+        <div class="card-sub"><b>¿Para qué sirve este seguimiento?</b> Para dejar constancia de las visitas o revisiones periódicas que confirman que las acciones del plan se están cumpliendo y que la falla no se ha vuelto a repetir, mientras llega la fecha de cierre. No reemplaza el plan de acción: aquí solo registras avances y novedades, no acciones nuevas.</div>
         <div id="seguimientoBox"></div>
         <button class="btn btn-sm" id="btnAddSeguimiento">+ agregar registro</button>
       </div>
@@ -588,20 +605,25 @@
 <div id="printArea"></div>
 
 <script>
+/* Logo Primadera (1M), embebido en base64 para el documento exportable */
+const LOGO_1M_DATA_URI = 'data:image/png;base64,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';
+(function(){ const bl=document.getElementById('brandLogo'); if(bl){ bl.src=LOGO_1M_DATA_URI; bl.style.display='inline-block'; } })();
+
 /* ==========================================================================
    ESTADO GLOBAL
    ========================================================================== */
 const CATS_6M = [
-  {key:'Mano de Obra', color:'var(--series-1)'},
-  {key:'Método', color:'var(--series-2)'},
-  {key:'Máquina', color:'var(--series-3)'},
-  {key:'Material', color:'var(--series-4)'},
-  {key:'Medición', color:'var(--series-5)'},
-  {key:'Medio Ambiente', color:'var(--series-7)'},
+  {key:'Mano de Obra', color:'var(--series-1)', ejemplo:'Ej: falta de capacitación, no se siguió el procedimiento, fatiga/distracción, error de operación.'},
+  {key:'Método', color:'var(--series-2)', ejemplo:'Ej: procedimiento desactualizado o inexistente, secuencia de trabajo incorrecta, falta de instructivo.'},
+  {key:'Máquina', color:'var(--series-3)', ejemplo:'Ej: desgaste de rodamiento, falla eléctrica, componente fuera de calibración, diseño insuficiente.'},
+  {key:'Material', color:'var(--series-4)', ejemplo:'Ej: materia prima fuera de especificación, repuesto no original, insumo contaminado.'},
+  {key:'Medición', color:'var(--series-5)', ejemplo:'Ej: instrumento descalibrado, falta de punto de medición, lectura mal registrada.'},
+  {key:'Medio Ambiente', color:'var(--series-7)', ejemplo:'Ej: temperatura/humedad fuera de rango, polvo o contaminación, vibración externa.'},
 ];
 const FUENTES_INFO = ['Auditorías internas de calidad','Auditorías de control interno','Reporte de no conformidad',
   'Auditorías externas de calidad','Sugerencias de las partes interesadas','Resultados de revisión por la dirección',
-  'Indicadores','Dificultades en el desarrollo de los procesos','Reclamos de cliente','Otra'];
+  'Indicadores','Dificultades en el desarrollo de los procesos','Reclamos de cliente',
+  'Bitácoras de producción','Versiones de operarios','Oracle','Otra'];
 const METODOLOGIAS = ['Diagrama espina de pescado','Lluvia de ideas','5 Porqué','Árbol lógico de fallas','Otra'];
 const TIPOS_ACCION = ['Correctiva','Preventiva','Mejora'];
 const ESTADOS_ACCION = ['Abierta','En proceso','Cerrada'];
@@ -610,10 +632,13 @@ const PLAZO_DIAS = {A:7, B:14, C:21};
 // ---- Taxonomía ISO 14224:2016 (datos de confiabilidad y mantenimiento) ----
 // Clase de equipo (nivel simplificado de la taxonomía de la norma)
 const ISO_CLASES_EQUIPO = ['Rotativo (bombas, compresores, motores, turbinas, ventiladores)',
-  'Estático (recipientes, tuberías, tanques, intercambiadores)',
+  'Estático (recipientes, tuberías, tanques de almacenamiento, intercambiadores)',
   'Eléctrico (transformadores, generadores, tableros, motores eléctricos)',
-  'Instrumentación y control (sensores, PLC, válvulas de control)',
+  'Instrumentación y control (sensores, PLC, válvulas de control, básculas de banda)',
   'Mecánico de transmisión (reductores, acoples, rodamientos, cadenas, correas)',
+  'Mecánico de proceso (prensa continua/Contiroll, formadora, preprensa, extrusoras, mezcladoras, dosificadores)',
+  'Térmico — generación de calor (calderas, calentadores)',
+  'Térmico — refrigeración y climatización (chillers, torres de enfriamiento)',
   'Dispositivos de seguridad (válvulas de alivio, PCI, paros de emergencia)',
   'Estructural (estructuras, soportes, cimentaciones)', 'Otro'];
 // Modos de falla estandarizados (Anexo de modos de falla, ISO 14224)
@@ -641,6 +666,7 @@ let state = {
   causas: [],
   porques: [],
   ideas: [],
+  arbol: [],
   acciones: [],
   seguimiento: [],
   acrList: [],
@@ -984,6 +1010,7 @@ function startNewAcr(){
   state.causas = [];
   state.porques = newPorques();
   state.ideas = [];
+  state.arbol = [];
   state.acciones = [];
   state.seguimiento = [];
   state.wizardStep = 1;
@@ -999,6 +1026,7 @@ window.openAcr = async function(id){
     state.causas = full.causas;
     state.porques = full.porques.length ? full.porques : newPorques();
     state.ideas = full.ideas;
+    state.arbol = full.arbol || [];
     state.acciones = full.acciones;
     state.seguimiento = full.seguimiento;
     state.wizardStep = 1;
@@ -1033,11 +1061,28 @@ function esc(s){ return (s===undefined||s===null)?'':String(s).replace(/[&<>"']/
 function val(id){ return document.getElementById(id).value; }
 function setVal(id,v){ const el=document.getElementById(id); if(el) el.value = v||''; }
 
+/* ---- Formato de miles (COP): 1000 -> 1.000, mientras se escribe ---- */
+function formatMiles(n){
+  const num = Math.round(Number(n)||0);
+  return num.toLocaleString('es-CO');
+}
+function parseMiles(str){
+  if(!str) return 0;
+  const digits = String(str).replace(/[^\d]/g,'');
+  return digits ? parseInt(digits,10) : 0;
+}
+window.formatCostoInput = function(el){
+  const caretAtEnd = el.selectionStart === el.value.length;
+  const num = parseMiles(el.value);
+  el.value = num ? formatMiles(num) : '';
+  if(caretAtEnd) el.setSelectionRange(el.value.length, el.value.length);
+};
+
 function fillWizardFromState(){
   const a = state.acr;
   setVal('f_equipo',a.equipo); setVal('f_linea',a.linea); setVal('f_criticidad',a.criticidad||'A');
   setVal('f_fecha_deteccion',a.fecha_deteccion); setVal('f_ot_numero',a.ot_numero);
-  setVal('f_ocurrencias_mes',a.ocurrencias_mes); setVal('f_costo',a.costo_reparacion_cop); setVal('f_horas',a.horas_indisponibilidad);
+  setVal('f_ocurrencias_mes',a.ocurrencias_mes); setVal('f_costo', a.costo_reparacion_cop ? formatMiles(a.costo_reparacion_cop) : ''); setVal('f_horas',a.horas_indisponibilidad);
   setVal('f_justificacion', a.justificacion_no_acr); setVal('f_aplica_acr', a.aplica_acr||'si');
   setVal('f_fecha_creacion', a.fecha_creacion); setVal('f_proceso_responsable', a.proceso_responsable);
   setVal('f_reportado_por', a.reportado_por); setVal('f_estado', a.estado||'Abierto');
@@ -1058,6 +1103,7 @@ function fillWizardFromState(){
   renderFishbone();
   renderIdeas();
   renderPorques();
+  renderArbol();
   renderAcciones();
   renderSeguimiento();
   evaluateCriteria();
@@ -1084,7 +1130,7 @@ function populateSelect(id, options, selectedVal){
 });
 function evaluateCriteria(){
   const ocurrencias = parseFloat(val('f_ocurrencias_mes'))||0;
-  const costo = parseFloat(val('f_costo'))||0;
+  const costo = parseMiles(val('f_costo'));
   const horas = parseFloat(val('f_horas'))||0;
   const criticidad = val('f_criticidad')||'A';
   const critRep = ocurrencias > 3;
@@ -1129,6 +1175,7 @@ function renderFishbone(){
     const causas = state.causas.filter(c=>c.categoria===cat.key);
     return `<div class="fishbone-cat">
       <h4><span class="m-dot" style="background:${cat.color}"></span>${cat.key}</h4>
+      <div class="muted" style="font-size:12px; margin:-2px 0 8px;">${esc(cat.ejemplo||'')}</div>
       <div id="causas_${sanitizeId(cat.key)}">${causas.map(c=>causaChip(c)).join('')}</div>
       <div class="dyn-row" style="margin-top:6px;">
         <input type="text" id="new_causa_${sanitizeId(cat.key)}" placeholder="Agregar causa posible…">
@@ -1176,6 +1223,28 @@ function renderPorques(){
     </div>`).join('');
 }
 window.updatePorque = function(i,field,v){ state.porques[i][field]=v; };
+
+/* ---- Árbol Lógico de Fallas ---- */
+const PUERTAS_LOGICAS = ['O (OR) — basta una causa', 'Y (AND) — deben darse todas'];
+function renderArbol(){
+  const rows = state.arbol.map((r,i)=>`
+    <tr>
+      <td><input type="text" placeholder="Ej: Falla del sensor de presión" value="${esc(r.causa_inmediata)}" onchange="updateArbol(${i},'causa_inmediata',this.value)"></td>
+      <td><input type="text" placeholder="Ej: Sensor tapado por residuo de aceite" value="${esc(r.causa_intermedia)}" onchange="updateArbol(${i},'causa_intermedia',this.value)"></td>
+      <td><input type="text" placeholder="Ej: No existe procedimiento de limpieza" value="${esc(r.causa_basica)}" onchange="updateArbol(${i},'causa_basica',this.value)"></td>
+      <td><select onchange="updateArbol(${i},'tipo_puerta',this.value)">${PUERTAS_LOGICAS.map(p=>`<option ${r.tipo_puerta===p?'selected':''}>${p}</option>`).join('')}</select></td>
+      <td><button class="btn btn-sm btn-danger" onclick="removeArbol(${i})">✕</button></td>
+    </tr>`).join('');
+  document.getElementById('arbolTable').innerHTML = `
+    <thead><tr><th>Evento / causa inmediata (nivel 1)</th><th>Causa intermedia (nivel 2)</th><th>Causa básica (nivel 3)</th><th>Puerta lógica</th><th></th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="5" class="muted">Sin ramas aún. El "evento tope" es la falla descrita en el paso 4.</td></tr>'}</tbody>`;
+}
+document.getElementById('btnAddArbol').addEventListener('click', ()=>{
+  state.arbol.push({causa_inmediata:'', causa_intermedia:'', causa_basica:'', tipo_puerta:PUERTAS_LOGICAS[0]});
+  renderArbol();
+});
+window.updateArbol = function(i,field,v){ state.arbol[i][field]=v; };
+window.removeArbol = function(i){ state.arbol.splice(i,1); renderArbol(); };
 
 /* ---- Paso 7: plan de acción ---- */
 function renderAcciones(){
@@ -1238,7 +1307,7 @@ function readStepIntoState(step){
   if(step===1){
     a.equipo=val('f_equipo'); a.linea=val('f_linea'); a.criticidad=val('f_criticidad');
     a.fecha_deteccion=val('f_fecha_deteccion'); a.ot_numero=val('f_ot_numero');
-    a.ocurrencias_mes=val('f_ocurrencias_mes'); a.costo_reparacion_cop=val('f_costo'); a.horas_indisponibilidad=val('f_horas');
+    a.ocurrencias_mes=val('f_ocurrencias_mes'); a.costo_reparacion_cop=parseMiles(val('f_costo')); a.horas_indisponibilidad=val('f_horas');
     a.justificacion_no_acr=val('f_justificacion'); a.aplica_acr=val('f_aplica_acr');
     a.criterio_repetitividad=!!state._critRep; a.criterio_criticidad_a=!!state._critCrit;
     a.criterio_impacto_economico=!!state._critEco; a.criterio_impacto_produccion=!!state._critProd;
@@ -1271,7 +1340,7 @@ document.getElementById('btnSaveAcr').addEventListener('click', saveAcr);
 async function saveAcr(){
   readStepIntoState(state.wizardStep);
   try{
-    const payload = { acr: state.acr, causas: state.causas, porques: state.porques, ideas: state.ideas, acciones: state.acciones, seguimiento: state.seguimiento };
+    const payload = { acr: state.acr, causas: state.causas, porques: state.porques, ideas: state.ideas, arbol: state.arbol, acciones: state.acciones, seguimiento: state.seguimiento };
     const res = await apiPost('saveAcr', payload);
     state.acr.id = res.id;
     alert('ACR guardado correctamente.');
@@ -1289,6 +1358,12 @@ document.getElementById('btnPrint').addEventListener('click', ()=>{
 });
 function renderPrintArea(){
   const a = state.acr;
+  const metodos = (a.metodologia||'').split('|').filter(Boolean);
+  const usaIshikawa = metodos.includes('Diagrama espina de pescado');
+  const usaIdeas = metodos.includes('Lluvia de ideas');
+  const usaPorques = metodos.includes('5 Porqué');
+  const usaArbol = metodos.includes('Árbol lógico de fallas');
+
   const causasHtml = CATS_6M.map(cat=>{
     const items = state.causas.filter(c=>c.categoria===cat.key);
     if(!items.length) return '';
@@ -1296,25 +1371,36 @@ function renderPrintArea(){
   }).join('');
   const porquesHtml = state.porques.map(p=>`<tr><td>${p.nivel}. ¿Por qué ${esc(p.pregunta)}?</td><td>R/ ${esc(p.respuesta)}</td></tr>`).join('');
   const ideasHtml = state.ideas.map((i,idx)=>`${idx+1}. ${esc(i.idea)}`).join('<br>');
+  const arbolHtml = state.arbol.map(r=>`<tr><td>${esc(r.causa_inmediata)}</td><td>${esc(r.causa_intermedia)}</td><td>${esc(r.causa_basica)}</td><td>${esc(r.tipo_puerta)}</td></tr>`).join('');
   const accionesHtml = state.acciones.map(x=>`<tr><td>${esc(x.tipo)}</td><td>${esc(x.accion)}</td><td>${x.fecha_programada||''}</td><td>${esc(x.responsable)}</td><td>${esc(x.indicador)}</td><td>${esc(x.estado)}</td></tr>`).join('');
   const seguimientoHtml = state.seguimiento.map(s=>`<tr><td>${s.fecha||''}</td><td>${esc(s.comentario)}</td><td>${esc(s.responsable)}</td></tr>`).join('');
 
+  // Nota: solo se incluyen las secciones de las herramientas marcadas en "Metodología utilizada" (paso 2).
+  const seccionIshikawa = usaIshikawa ? `<section><b>Diagrama espina de pescado (Ishikawa):</b><br>${causasHtml||'—'}</section>` : '';
+  const seccionIdeas = usaIdeas ? `<section><b>Lluvia de ideas:</b><br>${ideasHtml||'—'}</section>` : '';
+  const seccionPorques = usaPorques ? `<section><b>5 Porqués:</b><table>${porquesHtml||'<tr><td colspan="2">—</td></tr>'}</table></section>` : '';
+  const seccionArbol = usaArbol ? `<section><b>Árbol lógico de fallas:</b><table><tr><th>Causa inmediata</th><th>Causa intermedia</th><th>Causa básica</th><th>Puerta lógica</th></tr>${arbolHtml||'<tr><td colspan="4">—</td></tr>'}</table></section>` : '';
+
   document.getElementById('printArea').innerHTML = `
-    <h2>FORMATO ACR — ACCIONES CORRECTIVAS Y DE MEJORA</h2>
+    <div style="display:flex; align-items:center; gap:12px; border-bottom:2px solid #000; padding-bottom:8px; margin-bottom:10px;">
+      <img src="${LOGO_1M_DATA_URI}" alt="Primadera" style="width:44px; height:44px; border-radius:50%; flex:0 0 auto;">
+      <div>
+        <div style="font-size:11px; letter-spacing:.04em; color:#555; text-transform:uppercase;">Primadera — Gestión de Mantenimiento</div>
+        <h2 style="margin:0; border:none; padding:0;">FORMATO ACR — ACCIONES CORRECTIVAS Y DE MEJORA</h2>
+      </div>
+    </div>
     <section>
       <b>Fecha de elaboración:</b> ${a.fecha_creacion||''} &nbsp; <b>Proceso responsable:</b> ${esc(a.proceso_responsable)} &nbsp; <b>Reportado por:</b> ${esc(a.reportado_por)}<br>
       <b>Equipo/activo:</b> ${esc(a.equipo)} (${esc(a.linea)}) &nbsp; <b>Criticidad:</b> ${esc(a.criticidad)} &nbsp; <b>OT:</b> ${esc(a.ot_numero)} &nbsp; <b>Estado:</b> ${esc(a.estado)}<br>
       <b>Fuente de información:</b> ${esc((a.fuente_informacion||'').split('|').join(', '))}<br>
-      <b>Metodología utilizada:</b> ${esc((a.metodologia||'').split('|').join(', '))}
+      <b>Metodología utilizada:</b> ${esc(metodos.join(', ')) || '—'}
     </section>
     <section><b>Descripción de la no conformidad / falla:</b><br>
       Qué: ${esc(a.que_paso)}<br>Dónde: ${esc(a.donde)} — Cuándo: ${esc(a.cuando)} — Cuánto: ${esc(a.cuanto)} — Quién detectó: ${esc(a.quien_detecto)}<br>
       <b>Clasificación ISO 14224:</b> Clase de equipo: ${esc(a.iso_clase_equipo)||'—'} · Modo de falla: ${esc(a.iso_modo_falla)||'—'} · Mecanismo de falla: ${esc(a.iso_mecanismo_falla)||'—'}
     </section>
     <section><b>Equipo de análisis:</b><br>${esc(a.equipo_analisis).replace(/\n/g,'<br>')}</section>
-    <section><b>Diagrama espina de pescado (Ishikawa):</b><br>${causasHtml||'—'}</section>
-    <section><b>Lluvia de ideas:</b><br>${ideasHtml||'—'}</section>
-    <section><b>5 Porqués:</b><table>${porquesHtml}</table></section>
+    ${seccionIshikawa}${seccionIdeas}${seccionPorques}${seccionArbol}
     <section><b>Causa raíz:</b><br>Física: ${esc(a.causa_raiz_fisica)}<br>Humana: ${esc(a.causa_raiz_humana)}<br>Latente/sistémica: ${esc(a.causa_raiz_latente)}</section>
     <section><b>Plan de acción:</b><table><tr><th>Tipo</th><th>Acción</th><th>Fecha</th><th>Responsable</th><th>Indicador</th><th>Estado</th></tr>${accionesHtml}</table></section>
     <section><b>Seguimiento:</b><table><tr><th>Fecha</th><th>Comentario</th><th>Responsable</th></tr>${seguimientoHtml}</table></section>
