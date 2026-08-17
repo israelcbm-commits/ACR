@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ACR Primadera · Análisis Causa Raíz</title>
+<style>
+  /* =====================================================================
+     PALETA (ver skill dataviz) — light por defecto, dark vía prefers-color-scheme
+     ===================================================================== */
+  :root{
+    color-scheme: light;
+    --surface-1:#fcfcfb; --surface-2:#f9f9f7; --surface-card:#ffffff;
+    --text-primary:#0b0b0b; --text-secondary:#52514e; --text-muted:#898781;
+    --grid:#e1e0d9; --baseline:#c3c2b7; --border:rgba(11,11,11,0.10);
+    --series-1:#2a78d6; --series-2:#eb6834; --series-3:#1baf7a; --series-4:#eda100;
+    --series-5:#e87ba4; --series-6:#008300; --series-7:#4a3aa7; --series-8:#e34948;
+    --good:#0ca30c; --warning:#fab219; --serious:#ec835a; --critical:#d03b3b;
+    --success-text:#006300;
+    --radius:10px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      color-scheme: dark;
+      --surface-1:#1a1a19; --surface-2:#0d0d0d; --surface-card:#232322;
+      --text-primary:#ffffff; --text-secondary:#c3c2b7; --text-muted:#898781;
+      --grid:#2c2c2a; --baseline:#383835; --border:rgba(255,255,255,0.10);
+      --series-1:#3987e5; --series-2:#d95926; --series-3:#199e70; --series-4:#c98500;
+      --series-5:#d55181; --series-6:#008300; --series-7:#9085e9; --series-8:#e66767;
+      --good:#0ca30c; --warning:#fab219; --serious:#ec835a; --critical:#d03b3b;
+      --success-text:#0ca30c;
+    }
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background:var(--surface-2); color:var(--text-primary);
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--series-1);}
+  button{font-family:inherit;}
+  h1,h2,h3,h4{margin:0 0 4px 0; font-weight:600;}
+  .muted{color:var(--text-muted);}
+  .secondary-text{color:var(--text-secondary);}
+  .hidden{display:none !important;}
+
+  /* ---------- Top bar & nav ---------- */
+  .topbar{
+    display:flex; align-items:center; gap:16px; padding:12px 20px;
+    background:var(--surface-card); border-bottom:1px solid var(--border);
+    position:sticky; top:0; z-index:30;
+  }
+  .brand{display:flex; align-items:center; gap:10px; font-weight:700; font-size:16px;}
+  .brand .logo{
+    width:30px; height:30px; border-radius:8px; background:var(--series-1);
+    color:#fff; display:flex; align-items:center; justify-content:center; font-size:15px;
+  }
+  nav.tabs{display:flex; gap:4px; flex-wrap:wrap; margin-left:8px;}
+  nav.tabs button{
+    border:none; background:transparent; color:var(--text-secondary);
+    padding:8px 12px; border-radius:8px; cursor:pointer; font-size:13.5px; font-weight:600;
+  }
+  nav.tabs button:hover{background:var(--surface-2);}
+  nav.tabs button.active{background:var(--series-1); color:#fff;}
+  .topbar-right{margin-left:auto; display:flex; align-items:center; gap:10px;}
+  .conn-dot{width:9px; height:9px; border-radius:50%; background:var(--critical); display:inline-block;}
+  .conn-dot.ok{background:var(--good);}
+  .conn-dot.pending{background:var(--warning);}
+  .conn-label{font-size:12px; color:var(--text-muted);}
+  .btn-icon{
+    border:1px solid var(--border); background:var(--surface-card); color:var(--text-secondary);
+    border-radius:8px; padding:6px 10px; cursor:pointer; font-size:12.5px; font-weight:600;
+  }
+
+  main{max-width:1180px; margin:0 auto; padding:20px 20px 80px;}
+  .view{display:none;}
+  .view.active{display:block;}
+
+  /* ---------- Cards / layout ---------- */
+  .card{
+    background:var(--surface-card); border:1px solid var(--border); border-radius:var(--radius);
+    padding:18px 20px; margin-bottom:16px;
+  }
+  .card-title{font-size:14px; font-weight:700; margin-bottom:2px;}
+  .card-sub{font-size:12.5px; color:var(--text-muted); margin-bottom:14px;}
+  .grid{display:grid; gap:14px;}
+  .grid-2{grid-template-columns:1fr 1fr;}
+  .grid-3{grid-template-columns:repeat(3,1fr);}
+  .grid-4{grid-template-columns:repeat(4,1fr);}
+  .grid-6{grid-template-columns:repeat(6,1fr);}
+  @media(max-width:900px){ .grid-2,.grid-3,.grid-4,.grid-6{grid-template-columns:1fr 1fr;} }
+  @media(max-width:560px){ .grid-2,.grid-3,.grid-4,.grid-6{grid-template-columns:1fr;} }
+
+  /* ---------- Stat tiles ---------- */
+  .stat-tile{
+    background:var(--surface-card); border:1px solid var(--border); border-radius:var(--radius);
+    padding:14px 16px;
+  }
+  .stat-label{font-size:12px; color:var(--text-secondary); font-weight:600;}
+  .stat-value{font-size:28px; font-weight:700; margin-top:4px; font-variant-numeric:proportional-nums;}
+  .stat-delta{font-size:12px; margin-top:4px; font-weight:600;}
+  .stat-delta.good{color:var(--success-text);}
+  .stat-delta.bad{color:var(--critical);}
+  .stat-tile.status-good{border-left:4px solid var(--good);}
+  .stat-tile.status-warning{border-left:4px solid var(--warning);}
+  .stat-tile.status-critical{border-left:4px solid var(--critical);}
+
+  /* ---------- Forms ---------- */
+  label{display:block; font-size:12.5px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;}
+  input[type=text], input[type=number], input[type=date], input[type=url], textarea, select{
+    width:100%; padding:8px 10px; border-radius:7px; border:1px solid var(--border);
+    background:var(--surface-1); color:var(--text-primary); font-size:13.5px; font-family:inherit;
+  }
+  textarea{min-height:64px; resize:vertical;}
+  .field{margin-bottom:12px;}
+  .checkline{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-primary); font-weight:400; margin-bottom:6px;}
+  .checkline input{width:auto;}
+  fieldset{border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin:0 0 12px;}
+  legend{font-size:12px; font-weight:700; color:var(--text-secondary); padding:0 6px;}
+
+  .btn{
+    border:1px solid var(--border); background:var(--surface-1); color:var(--text-primary);
+    padding:9px 16px; border-radius:8px; cursor:pointer; font-size:13.5px; font-weight:600;
+  }
+  .btn:hover{background:var(--surface-2);}
+  .btn-primary{background:var(--series-1); border-color:var(--series-1); color:#fff;}
+  .btn-primary:hover{filter:brightness(1.08);}
+  .btn-danger{background:var(--surface-1); border-color:var(--critical); color:var(--critical);}
+  .btn-sm{padding:5px 10px; font-size:12px; border-radius:6px;}
+  .btn-row{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;}
+
+  .badge{display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; padding:3px 9px; border-radius:99px;}
+  .badge-good{background:color-mix(in srgb, var(--good) 16%, transparent); color:var(--success-text);}
+  .badge-warning{background:color-mix(in srgb, var(--warning) 22%, transparent); color:#8a5a00;}
+  .badge-critical{background:color-mix(in srgb, var(--critical) 16%, transparent); color:var(--critical);}
+  .badge-neutral{background:var(--surface-2); color:var(--text-secondary);}
+  @media (prefers-color-scheme: dark){
+    .badge-warning{color:var(--warning);}
+  }
+
+  /* ---------- Table ---------- */
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th{text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:.02em; color:var(--text-muted); font-weight:700; padding:8px 10px; border-bottom:1px solid var(--grid);}
+  td{padding:9px 10px; border-bottom:1px solid var(--grid); vertical-align:top;}
+  tr:last-child td{border-bottom:none;}
+  td.num, th.num{font-variant-numeric:tabular-nums; text-align:right;}
+  .table-wrap{overflow-x:auto;}
+  .row-link{cursor:pointer;}
+  .row-link:hover{background:var(--surface-2);}
+
+  /* ---------- Wizard ---------- */
+  .steps-nav{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:18px;}
+  .step-pill{
+    border:1px solid var(--border); background:var(--surface-card); color:var(--text-secondary);
+    padding:6px 12px; border-radius:99px; font-size:12px; font-weight:600; cursor:pointer;
+  }
+  .step-pill.active{background:var(--series-1); border-color:var(--series-1); color:#fff;}
+  .step-pill.done{border-color:var(--good); color:var(--success-text);}
+  .wizard-step{display:none;}
+  .wizard-step.active{display:block;}
+  .dyn-row{display:flex; gap:8px; align-items:flex-start; margin-bottom:8px;}
+  .dyn-row > *{flex:1;}
+  .dyn-row .btn{flex:0 0 auto;}
+  .chip{
+    display:inline-flex; align-items:center; gap:6px; background:var(--surface-2);
+    border:1px solid var(--border); border-radius:99px; padding:4px 6px 4px 12px; font-size:12.5px; margin:0 6px 6px 0;
+  }
+  .chip button{border:none; background:transparent; color:var(--text-muted); cursor:pointer; font-size:14px; line-height:1; padding:2px 6px;}
+  .chip.is-root{background:color-mix(in srgb, var(--good) 14%, transparent); border-color:var(--good);}
+  .fishbone-cat{border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-bottom:10px;}
+  .fishbone-cat h4{font-size:13px; display:flex; align-items:center; gap:6px;}
+  .m-dot{width:8px; height:8px; border-radius:2px; display:inline-block;}
+
+  .callout{border-radius:8px; padding:12px 14px; font-size:13px; border:1px solid var(--border); background:var(--surface-2); margin-bottom:12px;}
+  .callout.ok{border-color:var(--good); background:color-mix(in srgb, var(--good) 8%, var(--surface-2));}
+  .callout.warn{border-color:var(--warning); background:color-mix(in srgb, var(--warning) 10%, var(--surface-2));}
+
+  /* ---------- Charts (SVG hand-rolled per dataviz skill) ---------- */
+  .chart-legend{display:flex; gap:14px; font-size:12px; color:var(--text-secondary); margin-bottom:8px;}
+  .legend-item{display:flex; align-items:center; gap:6px;}
+  .legend-swatch{width:10px; height:10px; border-radius:3px;}
+  .chart-tooltip{
+    position:absolute; pointer-events:none; background:var(--text-primary); color:var(--surface-1);
+    font-size:11.5px; padding:6px 8px; border-radius:6px; opacity:0; transition:opacity .1s;
+    white-space:nowrap; z-index:40;
+  }
+  .chart-wrap{position:relative;}
+  .bar-hit{fill:transparent;}
+  .bar-hit:hover ~ .bar-mark, .bar-mark:hover{filter:brightness(1.1);}
+
+  footer.app-footer{max-width:1180px; margin:0 auto; padding:0 20px 40px; color:var(--text-muted); font-size:12px;}
+
+  /* ---------- Print (Formato ACR) ---------- */
+  @media print{
+    body *{visibility:hidden;}
+    #printArea, #printArea *{visibility:visible;}
+    #printArea{position:absolute; top:0; left:0; width:100%; padding:0;}
+    .no-print{display:none !important;}
+  }
+  #printArea{display:none;}
+  #printArea.show{display:block; background:#fff; color:#000; padding:24px;}
+  #printArea h2{font-size:16px; border-bottom:2px solid #000; padding-bottom:6px;}
+  #printArea section{margin-bottom:14px;}
+  #printArea table{border:1px solid #000;}
+  #printArea td, #printArea th{border:1px solid #999;}
+</style>
+</head>
+<body>
+
+<div class="topbar no-print">
+  <div class="brand"><span class="logo">ACR</span> Primadera</div>
+  <nav class="tabs">
+    <button data-view="dashboard" class="active">Tablero</button>
+    <button data-view="wizard">ACR nuevo / editar</button>
+    <button data-view="listado">Listado de ACR</button>
+    <button data-view="acciones">Plan de acción</button>
+    <button data-view="ayuda">Política ACR</button>
+  </nav>
+  <div class="topbar-right">
+    <span class="conn-dot" id="connDot"></span>
+    <span class="conn-label" id="connLabel">sin conectar</span>
+    <button class="btn-icon" id="btnConfig">⚙ Servidor</button>
+  </div>
+</div>
+
+<main>
+
+  <!-- ============================= CONFIG (primer uso) ============================= -->
+  <section class="card" id="configPanel" style="display:none;">
+    <div class="card-title">Conexión al servidor (Google Sheets)</div>
+    <div class="card-sub">Pega aquí la URL de tu Web App de Google Apps Script (termina en <code>/exec</code>). Se guarda solo en este navegador.</div>
+    <div class="field">
+      <label>URL del Web App</label>
+      <input type="url" id="apiUrlInput" placeholder="https://script.google.com/macros/s/XXXXXXXX/exec">
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btnSaveConfig">Guardar y probar conexión</button>
+      <button class="btn" id="btnCloseConfig">Cerrar</button>
+    </div>
+    <div id="configMsg" class="secondary-text" style="margin-top:8px; font-size:12.5px;"></div>
+  </section>
+
+  <!-- ============================= DASHBOARD ============================= -->
+  <section class="view" id="view-dashboard">
+    <div class="card" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+      <div>
+        <h2>Tablero de confiabilidad y ACR</h2>
+        <div class="muted" style="font-size:12.5px;">Estado general de los análisis de causa raíz y del plan de acción derivado.</div>
+      </div>
+      <div class="btn-row" style="margin-top:0;">
+        <button class="btn" id="btnRefreshDash">↻ Actualizar</button>
+        <button class="btn btn-primary" id="btnNewAcrFromDash">+ Nuevo ACR</button>
+      </div>
+    </div>
+
+    <div class="grid grid-6" id="kpiTiles"></div>
+
+    <div class="grid grid-2" style="margin-top:16px;">
+      <div class="card">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <div>
+            <div class="card-title">Pareto de impacto</div>
+            <div class="card-sub" style="margin-bottom:6px;">Horas de indisponibilidad acumuladas (% del total) y % acumulado.</div>
+          </div>
+          <div class="btn-row" style="margin-top:0;">
+            <button class="btn btn-sm" id="btnParetoEquipo">Por equipo</button>
+            <button class="btn btn-sm" id="btnParetoModo">Por modo de falla (ISO 14224)</button>
+          </div>
+        </div>
+        <div class="chart-wrap" id="paretoChart"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Tendencia mensual de fallas analizadas</div>
+        <div class="card-sub">Número de ACR según mes de detección de la falla.</div>
+        <div class="chart-wrap" id="trendChart"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">ACR recientes</div>
+      <div class="card-sub">Semáforo según el plazo de convocatoria del equipo de análisis definido por criticidad (A: 1 sem · B: 2 sem · C: 3 sem).</div>
+      <div class="table-wrap"><table id="dashAcrTable"></table></div>
+    </div>
+  </section>
+
+  <!-- ============================= WIZARD ============================= -->
+  <section class="view" id="view-wizard">
+    <div class="card" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+      <div>
+        <h2 id="wizardTitle">Nuevo Análisis Causa Raíz</h2>
+        <div class="muted" style="font-size:12.5px;" id="wizardSub">Sigue los pasos. Se autocalculan los criterios de la política ACR.</div>
+      </div>
+      <div class="btn-row" style="margin-top:0;">
+        <button class="btn" id="btnPrint">🖶 Exportar / Imprimir</button>
+        <button class="btn btn-primary" id="btnSaveAcr">💾 Guardar</button>
+      </div>
+    </div>
+
+    <div class="steps-nav" id="stepsNav"></div>
+
+    <!-- Step 1: Evaluación de criterios -->
+    <div class="wizard-step" data-step="1">
+      <div class="card">
+        <div class="card-title">1. Evaluación de criterios para ejecutar ACR</div>
+        <div class="card-sub">Según la Política ACR, se ejecuta un análisis cuando se cumple al menos uno de estos criterios.</div>
+        <div class="grid grid-2">
+          <div>
+            <div class="field"><label>Equipo / activo</label><input type="text" id="f_equipo" placeholder="Ej: Prensa Laminado 1"></div>
+            <div class="field"><label>Línea</label>
+              <select id="f_linea">
+                <option value="">Selecciona…</option>
+                <option>Laminadora 1</option><option>Contiroll</option><option>Finalizado</option>
+                <option>Preprensa</option><option>Servicios industriales</option><option>Otra</option>
+              </select>
+            </div>
+            <div class="field"><label>Criticidad del activo (matriz de criticidad)</label>
+              <select id="f_criticidad">
+                <option value="A">A — convocatoria en 1 semana</option>
+                <option value="B">B — convocatoria en 2 semanas</option>
+                <option value="C">C — convocatoria en 3 semanas</option>
+              </select>
+            </div>
+            <div class="field"><label>Fecha de detección de la falla</label><input type="date" id="f_fecha_deteccion"></div>
+            <div class="field"><label>Número de OT</label><input type="text" id="f_ot_numero" placeholder="Ej: OT-4521"></div>
+          </div>
+          <div>
+            <div class="field"><label>Ocurrencias del mismo modo de falla este mes calendario</label><input type="number" min="0" id="f_ocurrencias_mes"></div>
+            <div class="field"><label>Costo total de reparación (COP)</label><input type="number" min="0" id="f_costo"></div>
+            <div class="field"><label>Horas de indisponibilidad (esta ocurrencia)</label><input type="number" min="0" step="0.1" id="f_horas"></div>
+          </div>
+        </div>
+        <div id="criteriaResult"></div>
+        <div class="field">
+          <label>Justificación (si decides aplicar o no ACR en contra de la recomendación automática)</label>
+          <textarea id="f_justificacion"></textarea>
+        </div>
+        <div class="field">
+          <label>Decisión final</label>
+          <select id="f_aplica_acr">
+            <option value="si">Sí, se ejecuta ACR</option>
+            <option value="no">No aplica ACR</option>
+          </select>
+        </div>
+        <div class="callout" id="convocatoriaBox"></div>
+      </div>
+    </div>
+
+    <!-- Step 2: Encabezado -->
+    <div class="wizard-step" data-step="2">
+      <div class="card">
+        <div class="card-title">2. Encabezado del análisis</div>
+        <div class="grid grid-2">
+          <div class="field"><label>Fecha de elaboración</label><input type="date" id="f_fecha_creacion"></div>
+          <div class="field"><label>Proceso responsable</label><input type="text" id="f_proceso_responsable" placeholder="Ej: Mantenimiento Laminados"></div>
+          <div class="field"><label>Reportado por</label><input type="text" id="f_reportado_por"></div>
+          <div class="field"><label>Estado del ACR</label>
+            <select id="f_estado">
+              <option>Abierto</option><option>En análisis</option><option>En plan de acción</option>
+              <option>En seguimiento</option><option>Cerrado</option>
+            </select>
+          </div>
+        </div>
+        <fieldset>
+          <legend>Fuente de información (puede marcar varias)</legend>
+          <div class="grid grid-3" id="fuenteInfoBox"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Metodología utilizada (puede marcar varias)</legend>
+          <div class="grid grid-3" id="metodologiaBox"></div>
+        </fieldset>
+      </div>
+    </div>
+
+    <!-- Step 3: Equipo de análisis -->
+    <div class="wizard-step" data-step="3">
+      <div class="card">
+        <div class="card-title">3. Equipo de análisis</div>
+        <div class="card-sub">Liderado por Planeación de Mantenimiento. Debe incluir mantenimiento (quien atendió la novedad), producción (operario de la línea), calidad y SST.</div>
+        <div class="field"><label>Integrantes (rol — nombre, uno por línea)</label>
+          <textarea id="f_equipo_analisis" placeholder="Planeación (líder) — &#10;Mantenimiento — &#10;Producción — &#10;Calidad — &#10;SST — "></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 4: Descripción del problema -->
+    <div class="wizard-step" data-step="4">
+      <div class="card">
+        <div class="card-title">4. Descripción de la falla / no conformidad</div>
+        <div class="card-sub">Describe el problema evitando frases ambiguas (formato 5W: qué, dónde, cuándo, cuánto, quién lo detectó).</div>
+        <div class="field"><label>¿Qué pasó?</label><textarea id="f_que_paso"></textarea></div>
+        <div class="grid grid-2">
+          <div class="field"><label>¿Dónde ocurrió?</label><input type="text" id="f_donde"></div>
+          <div class="field"><label>¿Cuándo ocurrió?</label><input type="text" id="f_cuando"></div>
+          <div class="field"><label>¿Cuánto? (magnitud: horas, unidades, costo)</label><input type="text" id="f_cuanto"></div>
+          <div class="field"><label>¿Quién lo detectó?</label><input type="text" id="f_quien_detecto"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Clasificación normalizada ISO 14224:2016</div>
+        <div class="card-sub">Estandariza la falla con la taxonomía de clase de equipo, modo de falla y mecanismo de falla de la norma ISO 14224 (datos de confiabilidad y mantenimiento). Esto permite comparar y agregar fallas entre activos de forma consistente, alineado con el sistema de gestión de activos ISO 55000 (decisiones basadas en riesgo y criticidad).</div>
+        <div class="grid grid-3">
+          <div class="field"><label>Clase de equipo</label><select id="f_iso_clase"></select></div>
+          <div class="field"><label>Modo de falla</label><select id="f_iso_modo"></select></div>
+          <div class="field"><label>Mecanismo de falla</label><select id="f_iso_mecanismo"></select></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 5: Análisis de causa -->
+    <div class="wizard-step" data-step="5">
+      <div class="card">
+        <div class="card-title">5. Diagrama de Ishikawa (6M)</div>
+        <div class="card-sub">Agrega causas posibles en cada categoría. Marca las que consideres candidatas a causa raíz.</div>
+        <div id="fishboneBox"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Lluvia de ideas</div>
+        <div id="ideasBox"></div>
+        <button class="btn btn-sm" id="btnAddIdea">+ agregar idea</button>
+      </div>
+      <div class="card">
+        <div class="card-title">5 Porqués</div>
+        <div class="card-sub">Encadena cada respuesta con el siguiente "¿por qué?" hasta llegar a una causa raíz sostenible.</div>
+        <div id="porquesBox"></div>
+      </div>
+    </div>
+
+    <!-- Step 6: Causa raíz -->
+    <div class="wizard-step" data-step="6">
+      <div class="card">
+        <div class="card-title">6. Causa raíz (clasificación de clase mundial)</div>
+        <div class="card-sub">Distinguir el tipo de causa evita quedarse en el síntoma: la causa física es lo que falló, la humana es el error/decisión que lo permitió, la latente es la falla del sistema de gestión que lo hizo posible (procedimientos, capacitación, diseño organizacional).</div>
+        <div class="field"><label>Causa física (qué componente/mecanismo falló)</label><textarea id="f_causa_fisica"></textarea></div>
+        <div class="field"><label>Causa humana (qué acción u omisión de una persona influyó)</label><textarea id="f_causa_humana"></textarea></div>
+        <div class="field"><label>Causa latente / sistémica (qué falla de gestión lo permitió: procedimiento, capacitación, diseño, estándar)</label><textarea id="f_causa_latente"></textarea></div>
+      </div>
+    </div>
+
+    <!-- Step 7: Plan de acción -->
+    <div class="wizard-step" data-step="7">
+      <div class="card">
+        <div class="card-title">7. Plan de acción</div>
+        <div class="card-sub">Acciones correctivas, preventivas o de mejora, con responsable, fecha e indicador de eficacia.</div>
+        <div class="table-wrap"><table id="accionesTable"></table></div>
+        <button class="btn btn-sm" id="btnAddAccion">+ agregar acción</button>
+      </div>
+    </div>
+
+    <!-- Step 8: Seguimiento -->
+    <div class="wizard-step" data-step="8">
+      <div class="card">
+        <div class="card-title">8. Seguimiento</div>
+        <div id="seguimientoBox"></div>
+        <button class="btn btn-sm" id="btnAddSeguimiento">+ agregar registro</button>
+      </div>
+    </div>
+
+    <!-- Step 9: Cierre -->
+    <div class="wizard-step" data-step="9">
+      <div class="card">
+        <div class="card-title">9. Cierre y verificación de eficacia</div>
+        <div class="card-sub">La eficacia se valida con datos: compara MTBF y disponibilidad del activo antes/después de implementar el plan de acción (política ACR, sección de indicadores).</div>
+        <div class="grid grid-4">
+          <div class="field"><label>MTBF antes (h)</label><input type="number" step="0.1" id="f_mtbf_antes"></div>
+          <div class="field"><label>MTBF después (h)</label><input type="number" step="0.1" id="f_mtbf_despues"></div>
+          <div class="field"><label>Disponibilidad antes (%)</label><input type="number" step="0.1" id="f_disp_antes"></div>
+          <div class="field"><label>Disponibilidad después (%)</label><input type="number" step="0.1" id="f_disp_despues"></div>
+        </div>
+        <div id="eficaciaResult" class="callout"></div>
+        <div class="grid grid-2">
+          <div class="field"><label>Fecha de cierre</label><input type="date" id="f_fecha_cierre"></div>
+          <div class="field"><label>Responsable de cierre</label><input type="text" id="f_responsable_cierre"></div>
+        </div>
+        <div class="field"><label>Ruta de evidencias (SharePoint: Gerencia de planta/Mantenimiento/Documentos/Planeación programación/8.ACR)</label>
+          <input type="text" id="f_ruta_evidencia" placeholder="Enlace o ruta del archivo de evidencias"></div>
+        <div class="field"><label>Eficacia verificada</label>
+          <select id="f_eficacia_verificada"><option value="Pendiente">Pendiente</option><option value="Sí">Sí</option><option value="No">No</option></select>
+        </div>
+        <div class="callout">Recuerda: después del cierre se debe realizar una reunión de divulgación para socializar el ACR con el equipo.</div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn" id="btnPrevStep">← Anterior</button>
+      <button class="btn btn-primary" id="btnNextStep">Siguiente →</button>
+    </div>
+  </section>
+
+  <!-- ============================= LISTADO ============================= -->
+  <section class="view" id="view-listado">
+    <div class="card">
+      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h2>Listado de ACR</h2>
+          <div class="muted" style="font-size:12.5px;">Todos los análisis registrados en el servidor.</div>
+        </div>
+        <div class="btn-row" style="margin-top:0;">
+          <select id="filtroEstado" style="width:auto;">
+            <option value="">Todos los estados</option>
+            <option>Abierto</option><option>En análisis</option><option>En plan de acción</option>
+            <option>En seguimiento</option><option>Cerrado</option>
+          </select>
+          <button class="btn" id="btnRefreshListado">↻ Actualizar</button>
+        </div>
+      </div>
+      <div class="table-wrap" style="margin-top:12px;"><table id="listadoTable"></table></div>
+    </div>
+  </section>
+
+  <!-- ============================= PLAN DE ACCIÓN CONSOLIDADO ============================= -->
+  <section class="view" id="view-acciones">
+    <div class="card">
+      <h2>Plan de acción consolidado</h2>
+      <div class="muted" style="font-size:12.5px; margin-bottom:10px;">Todas las acciones de todos los ACR, con su estado y vencimiento — equivalente al Tablero_Analisis_Fallas.</div>
+      <div class="grid grid-4" id="accKpis"></div>
+      <div class="table-wrap" style="margin-top:12px;"><table id="accionesConsolidadoTable"></table></div>
+    </div>
+  </section>
+
+  <!-- ============================= AYUDA / POLÍTICA ============================= -->
+  <section class="view" id="view-ayuda">
+    <div class="card">
+      <h2>Resumen de la Política ACR</h2>
+      <div class="grid grid-2">
+        <div>
+          <h4>¿Cuándo se ejecuta un ACR?</h4>
+          <ul>
+            <li><b>Repetitividad:</b> misma falla &gt; 3 veces en el mes calendario.</li>
+            <li><b>Criticidad A:</b> falla en activo de Criticidad A.</li>
+            <li><b>Impacto económico:</b> reparación &gt; $30.000.000 COP en una ocurrencia.</li>
+            <li><b>Impacto en producción:</b> indisponibilidad acumulada &gt; 3 horas en una ocurrencia.</li>
+            <li><b>Pareto:</b> cuando hay muchas fallas, se prioriza por impacto acumulado.</li>
+          </ul>
+          <h4>Exclusiones</h4>
+          <ul>
+            <li>Reparaciones menores &lt; $30M COP.</li>
+            <li>Indisponibilidad &lt; 4 h y sin repetición en el mes.</li>
+            <li>Casos donde la solución inmediata fue efectiva y no hay riesgo de recurrencia.</li>
+          </ul>
+        </div>
+        <div>
+          <h4>Plazos de convocatoria del equipo</h4>
+          <ul><li>Criticidad A: 1 semana</li><li>Criticidad B: 2 semanas</li><li>Criticidad C: 3 semanas</li></ul>
+          <h4>Equipo de análisis</h4>
+          <p class="secondary-text">Mantenimiento (quien atendió la novedad), Producción (operario de la línea), Calidad (líder de procesos) y SST. Liderado por Planeación de Mantenimiento.</p>
+          <h4>Cierre</h4>
+          <p class="secondary-text">Reporte final en SharePoint: <i>Gerencia de planta / Mantenimiento / Documentos / Planeación programación / 8.ACR</i>. Se requiere reunión de divulgación tras el cierre.</p>
+          <h4>Indicadores de seguimiento</h4>
+          <ul>
+            <li>% de fallas críticas con ACR ejecutado</li>
+            <li>Reducción de fallas repetitivas mensuales</li>
+            <li>% de cumplimiento de planes de acción</li>
+            <li>MTBF y disponibilidad del activo intervenido</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Estándares de clase mundial incorporados</h2>
+      <div class="grid grid-2">
+        <div>
+          <h4>ISO 14224:2016 — Datos de confiabilidad y mantenimiento</h4>
+          <p class="secondary-text">Cada ACR se clasifica con la taxonomía estándar de la norma: <b>clase de equipo</b>, <b>modo de falla</b> y <b>mecanismo de falla</b> (paso 4 del asistente). Esto permite comparar fallas entre activos distintos de forma consistente y priorizar con el Pareto por modo de falla del tablero, en vez de depender de descripciones libres.</p>
+        </div>
+        <div>
+          <h4>ISO 55000 — Gestión de activos</h4>
+          <p class="secondary-text">ISO 55000 no define modos de falla (eso lo cubre ISO 14224); es el marco de gestión de activos con el que se alinea esta herramienta: decisiones basadas en <b>riesgo y criticidad</b> (matriz de criticidad ya usada para decidir si aplica ACR y el plazo de convocatoria), trazabilidad del <b>ciclo de vida</b> del activo (MTBF/disponibilidad antes-después) y verificación de que las acciones generan <b>valor</b> real sobre la confiabilidad, no solo cierre administrativo.</p>
+        </div>
+      </div>
+      <h4>Otras prácticas añadidas al formato original</h4>
+      <ul>
+        <li>Causa raíz clasificada en <b>física, humana y latente/sistémica</b> (evita quedarse en el síntoma).</li>
+        <li>Verificación de <b>eficacia con datos</b> (MTBF y disponibilidad antes/después), no solo "acción cerrada".</li>
+        <li>Semáforo automático de <b>vencimiento</b> de convocatoria y de acciones del plan.</li>
+        <li>Priorización visual con <b>Pareto</b> por equipo y por modo de falla ISO 14224.</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<footer class="app-footer no-print">ACR Primadera — herramienta interna de mantenimiento. Datos almacenados en Google Sheets vía el Web App configurado.</footer>
+
+<div class="chart-tooltip" id="chartTooltip"></div>
+
+<!-- ============================= ÁREA DE IMPRESIÓN (Formato ACR) ============================= -->
+<div id="printArea"></div>
+
+<script>
+/* ==========================================================================
+   ESTADO GLOBAL
+   ========================================================================== */
+const CATS_6M = [
+  {key:'Mano de Obra', color:'var(--series-1)'},
+  {key:'Método', color:'var(--series-2)'},
+  {key:'Máquina', color:'var(--series-3)'},
+  {key:'Material', color:'var(--series-4)'},
+  {key:'Medición', color:'var(--series-5)'},
+  {key:'Medio Ambiente', color:'var(--series-7)'},
+];
+const FUENTES_INFO = ['Auditorías internas de calidad','Auditorías de control interno','Reporte de no conformidad',
+  'Auditorías externas de calidad','Sugerencias de las partes interesadas','Resultados de revisión por la dirección',
+  'Indicadores','Dificultades en el desarrollo de los procesos','Reclamos de cliente','Otra'];
+const METODOLOGIAS = ['Diagrama espina de pescado','Lluvia de ideas','5 Porqué','Árbol lógico de fallas','Otra'];
+const TIPOS_ACCION = ['Correctiva','Preventiva','Mejora'];
+const ESTADOS_ACCION = ['Abierta','En proceso','Cerrada'];
+const PLAZO_DIAS = {A:7, B:14, C:21};
+
+// ---- Taxonomía ISO 14224:2016 (datos de confiabilidad y mantenimiento) ----
+// Clase de equipo (nivel simplificado de la taxonomía de la norma)
+const ISO_CLASES_EQUIPO = ['Rotativo (bombas, compresores, motores, turbinas, ventiladores)',
+  'Estático (recipientes, tuberías, tanques, intercambiadores)',
+  'Eléctrico (transformadores, generadores, tableros, motores eléctricos)',
+  'Instrumentación y control (sensores, PLC, válvulas de control)',
+  'Mecánico de transmisión (reductores, acoples, rodamientos, cadenas, correas)',
+  'Dispositivos de seguridad (válvulas de alivio, PCI, paros de emergencia)',
+  'Estructural (estructuras, soportes, cimentaciones)', 'Otro'];
+// Modos de falla estandarizados (Anexo de modos de falla, ISO 14224)
+const ISO_MODOS_FALLA = ['Falla al arrancar bajo demanda', 'Falla al detener bajo demanda',
+  'Falla al funcionar bajo demanda', 'Parada espuria', 'Operación espuria',
+  'Bajo rendimiento / caudal bajo', 'Alto rendimiento / caudal alto', 'Salida errática',
+  'Fuga interna', 'Fuga externa — medio de proceso', 'Fuga externa — medio utilitario',
+  'Obstrucción / taponamiento', 'Vibración', 'Ruido', 'Sobrecalentamiento',
+  'Rotura / deficiencia estructural', 'Desviación de parámetro', 'Problema menor en servicio',
+  'Lectura anormal de instrumento', 'Falla no detectada (oculta)', 'Otro / no clasificado'];
+// Mecanismos de falla estandarizados (Anexo de mecanismos de falla, ISO 14224)
+const ISO_MECANISMOS_FALLA = ['Desgaste / abrasión', 'Fatiga', 'Corrosión', 'Erosión',
+  'Sobrecarga mecánica', 'Deformación', 'Falla eléctrica — cortocircuito',
+  'Falla eléctrica — circuito abierto', 'Falla eléctrica — pérdida de alimentación',
+  'Falla de software / lógica de control', 'Falla de calibración / deriva',
+  'Contaminación / suciedad', 'Falta de lubricación', 'Deficiencia de diseño o fabricación',
+  'Error humano — operación', 'Error humano — mantenimiento',
+  'Condiciones ambientales / externas', 'Causa desconocida', 'Otro'];
+
+let state = {
+  apiUrl: localStorage.getItem('acr_api_url') || '',
+  currentView: 'dashboard',
+  wizardStep: 1,
+  acr: null,        // registro ACR en edición
+  causas: [],
+  porques: [],
+  ideas: [],
+  acciones: [],
+  seguimiento: [],
+  acrList: [],
+  dashboard: null,
+};
+
+function emptyAcr(){
+  const today = new Date().toISOString().slice(0,10);
+  return {
+    id:'', consecutivo:'', fecha_creacion:today, estado:'Abierto',
+    equipo:'', linea:'', criticidad:'A', ot_numero:'',
+    fecha_deteccion:today, proceso_responsable:'', reportado_por:'',
+    fuente_informacion:'', metodologia:'',
+    criterio_repetitividad:false, criterio_criticidad_a:false, criterio_impacto_economico:false,
+    criterio_impacto_produccion:false, costo_reparacion_cop:'', horas_indisponibilidad:'',
+    ocurrencias_mes:'', aplica_acr:'si', justificacion_no_acr:'',
+    fecha_limite_convocatoria:'', plazo_dias:'',
+    que_paso:'', donde:'', cuando:'', cuanto:'', quien_detecto:'',
+    iso_clase_equipo:'', iso_modo_falla:'', iso_mecanismo_falla:'',
+    equipo_analisis:'',
+    causa_raiz_fisica:'', causa_raiz_humana:'', causa_raiz_latente:'',
+    mtbf_antes:'', mtbf_despues:'', disponibilidad_antes:'', disponibilidad_despues:'',
+    eficacia_verificada:'Pendiente', fecha_cierre:'', responsable_cierre:'',
+    ruta_evidencia:'', fecha_actualizacion:''
+  };
+}
+function newPorques(){
+  return [1,2,3,4,5].map(n=>({nivel:n, pregunta:'', respuesta:''}));
+}
+
+/* ==========================================================================
+   API
+   ========================================================================== */
+async function apiGet(action, params={}){
+  if(!state.apiUrl) throw new Error('Configura primero la URL del servidor (⚙ Servidor).');
+  const url = new URL(state.apiUrl);
+  url.searchParams.set('action', action);
+  Object.keys(params).forEach(k=>url.searchParams.set(k, params[k]));
+  const res = await fetch(url.toString(), {method:'GET'});
+  const json = await res.json();
+  if(!json.ok) throw new Error(json.error || 'Error del servidor');
+  return json.data;
+}
+async function apiPost(action, payload){
+  if(!state.apiUrl) throw new Error('Configura primero la URL del servidor (⚙ Servidor).');
+  // text/plain evita el preflight CORS con Apps Script Web Apps
+  const res = await fetch(state.apiUrl, {
+    method:'POST',
+    headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body: JSON.stringify({action, payload})
+  });
+  const json = await res.json();
+  if(!json.ok) throw new Error(json.error || 'Error del servidor');
+  return json.data;
+}
+async function testConnection(){
+  setConn('pending','probando…');
+  try{
+    await apiGet('ping');
+    setConn('ok','conectado');
+    return true;
+  }catch(e){
+    setConn('bad', 'sin conexión');
+    return false;
+  }
+}
+function setConn(cls,label){
+  const dot = document.getElementById('connDot');
+  dot.className = 'conn-dot' + (cls==='ok'?' ok':cls==='pending'?' pending':'');
+  document.getElementById('connLabel').textContent = label;
+}
+
+/* ==========================================================================
+   NAVEGACIÓN
+   ========================================================================== */
+document.querySelectorAll('nav.tabs button').forEach(btn=>{
+  btn.addEventListener('click', ()=>switchView(btn.dataset.view));
+});
+function switchView(view){
+  state.currentView = view;
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('active', b.dataset.view===view));
+  document.querySelectorAll('main .view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+view).classList.add('active');
+  if(view==='dashboard') loadDashboard();
+  if(view==='listado') loadListado();
+  if(view==='acciones') loadAccionesConsolidado();
+}
+
+document.getElementById('btnConfig').addEventListener('click', ()=>{
+  const panel = document.getElementById('configPanel');
+  const isOpen = getComputedStyle(panel).display !== 'none';
+  panel.style.display = isOpen ? 'none' : 'block';
+  document.getElementById('apiUrlInput').value = state.apiUrl;
+});
+document.getElementById('btnCloseConfig').addEventListener('click', ()=>{
+  document.getElementById('configPanel').style.display='none';
+});
+document.getElementById('btnSaveConfig').addEventListener('click', async ()=>{
+  const v = document.getElementById('apiUrlInput').value.trim();
+  state.apiUrl = v;
+  localStorage.setItem('acr_api_url', v);
+  const msg = document.getElementById('configMsg');
+  msg.textContent = 'Probando conexión…';
+  const ok = await testConnection();
+  msg.textContent = ok ? '✔ Conectado correctamente.' : '✘ No se pudo conectar. Revisa la URL y que el despliegue sea "Cualquier usuario".';
+  if(ok){ loadDashboard(); }
+});
+
+/* ==========================================================================
+   DASHBOARD
+   ========================================================================== */
+let paretoDim = 'equipo';
+async function loadDashboard(){
+  if(!state.apiUrl){ renderConfigNeeded(); return; }
+  try{
+    const [dash, list] = await Promise.all([apiGet('dashboard'), apiGet('listAcr')]);
+    state.dashboard = dash; state.acrList = list;
+    renderKpis(dash);
+    renderParetoToggle();
+    renderTrend(dash.tendencia);
+    renderDashTable(list);
+  }catch(e){ console.error(e); }
+}
+document.getElementById('btnRefreshDash').addEventListener('click', loadDashboard);
+document.getElementById('btnNewAcrFromDash').addEventListener('click', ()=>{ startNewAcr(); switchView('wizard'); });
+document.getElementById('btnParetoEquipo').addEventListener('click', ()=>{ paretoDim='equipo'; renderParetoToggle(); });
+document.getElementById('btnParetoModo').addEventListener('click', ()=>{ paretoDim='modo'; renderParetoToggle(); });
+function renderParetoToggle(){
+  document.getElementById('btnParetoEquipo').classList.toggle('btn-primary', paretoDim==='equipo');
+  document.getElementById('btnParetoModo').classList.toggle('btn-primary', paretoDim==='modo');
+  if(!state.dashboard) return;
+  renderPareto(paretoDim==='equipo' ? state.dashboard.pareto : state.dashboard.paretoModo);
+}
+
+function renderConfigNeeded(){
+  document.getElementById('kpiTiles').innerHTML = `<div class="card" style="grid-column:1/-1;">
+    Configura la URL de tu servidor (Google Apps Script) con el botón <b>⚙ Servidor</b> arriba para empezar.</div>`;
+}
+
+function fmtNum(n, d=0){ if(n===undefined||n===null||n==='') return '—'; return Number(n).toLocaleString('es-CO',{maximumFractionDigits:d}); }
+
+function renderKpis(d){
+  const tiles = [
+    {label:'ACR abiertos', value:d.abiertos+' / '+d.totalAcr, status: d.abiertos>0?'warning':'good'},
+    {label:'% Acciones cerradas', value:d.pctCierreAcciones+'%', status: d.pctCierreAcciones>=80?'good': d.pctCierreAcciones>=50?'warning':'critical'},
+    {label:'Acciones vencidas', value:fmtNum(d.accionesVencidas), status: d.accionesVencidas>0?'critical':'good'},
+    {label:'Convocatorias vencidas', value:fmtNum(d.convocatoriasVencidas), status: d.convocatoriasVencidas>0?'critical':'good'},
+    {label:'MTBF antes → después (h)', value: fmtNum(d.mtbfAntesProm,1)+' → '+fmtNum(d.mtbfDespuesProm,1), status: d.mtbfDespuesProm>=d.mtbfAntesProm?'good':'warning'},
+    {label:'Equipos con fallas repetitivas (mes)', value:fmtNum(d.fallasRepetitivasMesActual), status: d.fallasRepetitivasMesActual>0?'warning':'good'},
+  ];
+  document.getElementById('kpiTiles').innerHTML = tiles.map(t=>`
+    <div class="stat-tile status-${t.status}">
+      <div class="stat-label">${t.label}</div>
+      <div class="stat-value">${t.value}</div>
+    </div>`).join('');
+}
+
+function renderDashTable(list){
+  const now = new Date();
+  const rows = list.slice(0,15).map(a=>{
+    let sem = 'badge-neutral', semLabel = a.estado;
+    if(a.estado !== 'Cerrado' && a.fecha_limite_convocatoria){
+      const lim = new Date(a.fecha_limite_convocatoria);
+      const diffDays = (lim-now)/86400000;
+      if(diffDays < 0){ sem='badge-critical'; semLabel='Convocatoria vencida'; }
+      else if(diffDays <= 3){ sem='badge-warning'; semLabel='Vence pronto'; }
+      else { sem='badge-good'; semLabel='En plazo'; }
+    } else if(a.estado==='Cerrado'){ sem='badge-good'; semLabel='Cerrado'; }
+    return `<tr class="row-link" onclick="openAcr('${a.id}')">
+      <td>${a.consecutivo?('ACR-'+a.consecutivo):'—'}</td>
+      <td>${esc(a.equipo)}</td>
+      <td>${esc(a.criticidad)}</td>
+      <td>${a.fecha_deteccion||'—'}</td>
+      <td><span class="badge ${sem}">${semLabel}</span></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('dashAcrTable').innerHTML = `
+    <thead><tr><th>ACR</th><th>Equipo</th><th>Criticidad</th><th>Fecha detección</th><th>Estado</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="5" class="muted">Sin registros aún.</td></tr>'}</tbody>`;
+}
+
+/* ---- Charts ---- */
+function resolveVar(v){
+  if(!v.startsWith('var(')) return v;
+  const name = v.slice(4,-1);
+  return getComputedStyle(document.body).getPropertyValue(name).trim();
+}
+const tooltipEl = document.getElementById('chartTooltip');
+function showTip(evt, html){
+  tooltipEl.innerHTML = html;
+  tooltipEl.style.left = (evt.pageX+12)+'px';
+  tooltipEl.style.top = (evt.pageY-10)+'px';
+  tooltipEl.style.opacity = 1;
+}
+function hideTip(){ tooltipEl.style.opacity = 0; }
+
+function renderPareto(pareto){
+  const el = document.getElementById('paretoChart');
+  if(!pareto || pareto.length===0){ el.innerHTML = '<p class="muted">Sin datos suficientes todavía.</p>'; return; }
+  const total = pareto.reduce((s,p)=>s+p.horas,0) || 1;
+  let acc = 0;
+  const data = pareto.slice(0,8).map(p=>{
+    const pct = (p.horas/total)*100;
+    acc += pct;
+    return {label:p.equipo, pct, cum:acc, horas:p.horas};
+  });
+  const w=560,h=260,padL=36,padR=10,padT=10,padB=54;
+  const innerW = w-padL-padR, innerH = h-padT-padB;
+  const bw = Math.min(40, innerW/data.length*0.55);
+  const x = i => padL + (innerW/data.length)*i + (innerW/data.length - bw)/2;
+  const y = pct => padT + innerH - (pct/100)*innerH;
+  const c1 = resolveVar('var(--series-1)'), c2 = resolveVar('var(--series-2)');
+  const grid = resolveVar('var(--grid)'), muted = resolveVar('var(--text-muted)');
+
+  let bars='', line='', labels='', hits='';
+  const linePts = data.map((d,i)=>`${x(i)+bw/2},${y(d.cum)}`).join(' ');
+  data.forEach((d,i)=>{
+    const bx=x(i), by=y(d.pct), bh=innerH-(by-padT);
+    bars += `<rect class="bar-mark" x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="4" fill="${c1}"></rect>`;
+    labels += `<text x="${bx+bw/2}" y="${h-padB+16}" text-anchor="middle" font-size="10.5" fill="${muted}">${d.label.length>10?d.label.slice(0,9)+'…':d.label}</text>`;
+    hits += `<rect class="bar-hit" x="${bx-2}" y="${padT}" width="${bw+4}" height="${innerH}"
+      onmousemove="showTip(event,'<b>${esc(d.label)}</b><br>${fmtNum(d.horas,1)} h · ${d.pct.toFixed(1)}% del total<br>Acumulado: ${d.cum.toFixed(1)}%')"
+      onmouseleave="hideTip()"></rect>`;
+  });
+  data.forEach((d,i)=>{
+    line += `<circle cx="${x(i)+bw/2}" cy="${y(d.cum)}" r="4" fill="${c2}" stroke="${resolveVar('var(--surface-card)')}" stroke-width="2"></circle>`;
+  });
+  let gridLines='';
+  [0,25,50,75,100].forEach(g=>{
+    gridLines += `<line x1="${padL}" x2="${w-padR}" y1="${y(g)}" y2="${y(g)}" stroke="${grid}" stroke-width="1"></line>
+      <text x="${padL-6}" y="${y(g)+3}" text-anchor="end" font-size="10" fill="${muted}">${g}%</text>`;
+  });
+  el.innerHTML = `
+    <div class="chart-legend">
+      <div class="legend-item"><span class="legend-swatch" style="background:${c1}"></span>% del total (barras)</div>
+      <div class="legend-item"><span class="legend-swatch" style="background:${c2}"></span>% acumulado (línea)</div>
+    </div>
+    <svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto;">
+      ${gridLines}${bars}<polyline points="${linePts}" fill="none" stroke="${c2}" stroke-width="2"></polyline>${line}${labels}${hits}
+    </svg>`;
+}
+
+function renderTrend(tendencia){
+  const el = document.getElementById('trendChart');
+  if(!tendencia || tendencia.length===0){ el.innerHTML = '<p class="muted">Sin datos suficientes todavía.</p>'; return; }
+  const data = tendencia.slice(-9);
+  const maxV = Math.max(...data.map(d=>d.fallas), 1);
+  const w=560,h=260,padL=32,padR=10,padT=10,padB=40;
+  const innerW=w-padL-padR, innerH=h-padT-padB;
+  const bw = Math.min(36, innerW/data.length*0.55);
+  const x = i => padL + (innerW/data.length)*i + (innerW/data.length - bw)/2;
+  const yMax = Math.ceil(maxV*1.2) || 1;
+  const y = v => padT + innerH - (v/yMax)*innerH;
+  const c1 = resolveVar('var(--series-1)'), grid = resolveVar('var(--grid)'), muted = resolveVar('var(--text-muted)');
+  let bars='', labels='', hits='', gridLines='';
+  const steps = 4;
+  for(let s=0;s<=steps;s++){
+    const val = Math.round(yMax/steps*s);
+    gridLines += `<line x1="${padL}" x2="${w-padR}" y1="${y(val)}" y2="${y(val)}" stroke="${grid}" stroke-width="1"></line>
+      <text x="${padL-6}" y="${y(val)+3}" text-anchor="end" font-size="10" fill="${muted}">${val}</text>`;
+  }
+  data.forEach((d,i)=>{
+    const bx=x(i), by=y(d.fallas), bh=innerH-(by-padT);
+    bars += `<rect class="bar-mark" x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="4" fill="${c1}"></rect>
+      <text x="${bx+bw/2}" y="${by-6}" text-anchor="middle" font-size="10.5" fill="var(--text-primary)">${d.fallas}</text>`;
+    labels += `<text x="${bx+bw/2}" y="${h-padB+16}" text-anchor="middle" font-size="10.5" fill="${muted}">${d.mes.slice(2)}</text>`;
+    hits += `<rect class="bar-hit" x="${bx-2}" y="${padT}" width="${bw+4}" height="${innerH}"
+      onmousemove="showTip(event,'<b>${d.mes}</b><br>${d.fallas} falla(s) analizada(s)')" onmouseleave="hideTip()"></rect>`;
+  });
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto;">${gridLines}${bars}${labels}${hits}</svg>`;
+}
+
+/* ==========================================================================
+   LISTADO
+   ========================================================================== */
+async function loadListado(){
+  if(!state.apiUrl){ document.getElementById('listadoTable').innerHTML=''; return; }
+  const list = await apiGet('listAcr');
+  state.acrList = list;
+  renderListado();
+}
+document.getElementById('filtroEstado').addEventListener('change', renderListado);
+document.getElementById('btnRefreshListado').addEventListener('click', loadListado);
+function renderListado(){
+  const filtro = document.getElementById('filtroEstado').value;
+  const rows = state.acrList.filter(a=>!filtro || a.estado===filtro).map(a=>`
+    <tr class="row-link" onclick="openAcr('${a.id}')">
+      <td>${a.consecutivo?('ACR-'+a.consecutivo):'—'}</td>
+      <td>${esc(a.equipo)} <span class="muted">(${esc(a.linea||'')})</span></td>
+      <td>${esc(a.criticidad)}</td>
+      <td>${a.fecha_deteccion||'—'}</td>
+      <td>${esc(a.proceso_responsable)}</td>
+      <td><span class="badge badge-neutral">${esc(a.estado)}</span></td>
+      <td>${a.eficacia_verificada==='Sí'?'<span class="badge badge-good">Sí</span>':a.eficacia_verificada==='No'?'<span class="badge badge-critical">No</span>':'<span class="badge badge-neutral">Pendiente</span>'}</td>
+    </tr>`).join('');
+  document.getElementById('listadoTable').innerHTML = `
+    <thead><tr><th>ACR</th><th>Equipo</th><th>Criticidad</th><th>Detección</th><th>Responsable</th><th>Estado</th><th>Eficacia</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="7" class="muted">Sin registros.</td></tr>'}</tbody>`;
+}
+
+/* ==========================================================================
+   PLAN DE ACCIÓN CONSOLIDADO
+   ========================================================================== */
+async function loadAccionesConsolidado(){
+  if(!state.apiUrl) return;
+  const list = await apiGet('listAcr');
+  const all = [];
+  for(const a of list){
+    const full = await apiGet('getAcr', {id:a.id});
+    full.acciones.forEach(acc=>all.push(Object.assign({}, acc, {equipo:a.equipo, consecutivo:a.consecutivo})));
+  }
+  const now = new Date();
+  const total = all.length;
+  const cerradas = all.filter(a=>a.estado==='Cerrada').length;
+  const vencidas = all.filter(a=>a.estado!=='Cerrada' && a.fecha_programada && new Date(a.fecha_programada)<now).length;
+  document.getElementById('accKpis').innerHTML = `
+    <div class="stat-tile"><div class="stat-label">Total acciones</div><div class="stat-value">${total}</div></div>
+    <div class="stat-tile status-good"><div class="stat-label">Cerradas</div><div class="stat-value">${cerradas}</div></div>
+    <div class="stat-tile status-critical"><div class="stat-label">Vencidas</div><div class="stat-value">${vencidas}</div></div>
+    <div class="stat-tile"><div class="stat-label">% Cumplimiento</div><div class="stat-value">${total?Math.round(cerradas/total*1000)/10:0}%</div></div>`;
+  const rows = all.map(a=>{
+    let badge = 'badge-neutral';
+    if(a.estado==='Cerrada') badge='badge-good';
+    else if(a.fecha_programada && new Date(a.fecha_programada)<now) badge='badge-critical';
+    else badge='badge-warning';
+    return `<tr class="row-link" onclick="openAcr('${a.acr_id}')">
+      <td>ACR-${a.consecutivo}</td><td>${esc(a.equipo)}</td><td>${esc(a.tipo)}</td>
+      <td>${esc(a.accion)}</td><td>${a.fecha_programada||'—'}</td><td>${esc(a.responsable)}</td>
+      <td><span class="badge ${badge}">${esc(a.estado)}</span></td></tr>`;
+  }).join('');
+  document.getElementById('accionesConsolidadoTable').innerHTML = `
+    <thead><tr><th>ACR</th><th>Equipo</th><th>Tipo</th><th>Acción</th><th>Fecha prog.</th><th>Responsable</th><th>Estado</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="7" class="muted">Sin acciones registradas.</td></tr>'}</tbody>`;
+}
+
+/* ==========================================================================
+   WIZARD
+   ========================================================================== */
+function startNewAcr(){
+  state.acr = emptyAcr();
+  state.causas = [];
+  state.porques = newPorques();
+  state.ideas = [];
+  state.acciones = [];
+  state.seguimiento = [];
+  state.wizardStep = 1;
+  document.getElementById('wizardTitle').textContent = 'Nuevo Análisis Causa Raíz';
+  fillWizardFromState();
+  renderStepsNav();
+  showStep(1);
+}
+window.openAcr = async function(id){
+  try{
+    const full = await apiGet('getAcr', {id});
+    state.acr = full.acr;
+    state.causas = full.causas;
+    state.porques = full.porques.length ? full.porques : newPorques();
+    state.ideas = full.ideas;
+    state.acciones = full.acciones;
+    state.seguimiento = full.seguimiento;
+    state.wizardStep = 1;
+    document.getElementById('wizardTitle').textContent = 'ACR-'+full.acr.consecutivo+' · '+full.acr.equipo;
+    fillWizardFromState();
+    renderStepsNav();
+    showStep(1);
+    switchView('wizard');
+  }catch(e){ alert('No se pudo abrir el ACR: '+e.message); }
+};
+
+const STEP_LABELS = ['Criterios','Encabezado','Equipo','Descripción','Causa','Causa raíz','Plan de acción','Seguimiento','Cierre'];
+function renderStepsNav(){
+  document.getElementById('stepsNav').innerHTML = STEP_LABELS.map((l,i)=>{
+    const n=i+1;
+    return `<button class="step-pill ${n===state.wizardStep?'active':''}" onclick="showStep(${n})">${n}. ${l}</button>`;
+  }).join('');
+}
+window.showStep = function(n){
+  readStepIntoState(state.wizardStep);
+  state.wizardStep = n;
+  document.querySelectorAll('.wizard-step').forEach(s=>s.classList.toggle('active', Number(s.dataset.step)===n));
+  renderStepsNav();
+  if(n===1) evaluateCriteria();
+  if(n===9) evaluateEficacia();
+  window.scrollTo({top:0, behavior:'smooth'});
+};
+document.getElementById('btnPrevStep').addEventListener('click', ()=>{ if(state.wizardStep>1) showStep(state.wizardStep-1); });
+document.getElementById('btnNextStep').addEventListener('click', ()=>{ if(state.wizardStep<9) showStep(state.wizardStep+1); else saveAcr(); });
+
+function esc(s){ return (s===undefined||s===null)?'':String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function val(id){ return document.getElementById(id).value; }
+function setVal(id,v){ const el=document.getElementById(id); if(el) el.value = v||''; }
+
+function fillWizardFromState(){
+  const a = state.acr;
+  setVal('f_equipo',a.equipo); setVal('f_linea',a.linea); setVal('f_criticidad',a.criticidad||'A');
+  setVal('f_fecha_deteccion',a.fecha_deteccion); setVal('f_ot_numero',a.ot_numero);
+  setVal('f_ocurrencias_mes',a.ocurrencias_mes); setVal('f_costo',a.costo_reparacion_cop); setVal('f_horas',a.horas_indisponibilidad);
+  setVal('f_justificacion', a.justificacion_no_acr); setVal('f_aplica_acr', a.aplica_acr||'si');
+  setVal('f_fecha_creacion', a.fecha_creacion); setVal('f_proceso_responsable', a.proceso_responsable);
+  setVal('f_reportado_por', a.reportado_por); setVal('f_estado', a.estado||'Abierto');
+  setVal('f_equipo_analisis', a.equipo_analisis);
+  setVal('f_que_paso', a.que_paso); setVal('f_donde', a.donde); setVal('f_cuando', a.cuando);
+  setVal('f_cuanto', a.cuanto); setVal('f_quien_detecto', a.quien_detecto);
+  setVal('f_causa_fisica', a.causa_raiz_fisica); setVal('f_causa_humana', a.causa_raiz_humana); setVal('f_causa_latente', a.causa_raiz_latente);
+  setVal('f_mtbf_antes', a.mtbf_antes); setVal('f_mtbf_despues', a.mtbf_despues);
+  setVal('f_disp_antes', a.disponibilidad_antes); setVal('f_disp_despues', a.disponibilidad_despues);
+  setVal('f_fecha_cierre', a.fecha_cierre); setVal('f_responsable_cierre', a.responsable_cierre);
+  setVal('f_ruta_evidencia', a.ruta_evidencia); setVal('f_eficacia_verificada', a.eficacia_verificada||'Pendiente');
+
+  renderCheckboxGroup('fuenteInfoBox','fuente_', FUENTES_INFO, a.fuente_informacion);
+  renderCheckboxGroup('metodologiaBox','meto_', METODOLOGIAS, a.metodologia);
+  populateSelect('f_iso_clase', ISO_CLASES_EQUIPO, a.iso_clase_equipo);
+  populateSelect('f_iso_modo', ISO_MODOS_FALLA, a.iso_modo_falla);
+  populateSelect('f_iso_mecanismo', ISO_MECANISMOS_FALLA, a.iso_mecanismo_falla);
+  renderFishbone();
+  renderIdeas();
+  renderPorques();
+  renderAcciones();
+  renderSeguimiento();
+  evaluateCriteria();
+}
+
+function renderCheckboxGroup(containerId, prefix, options, selectedCsv){
+  const selected = (selectedCsv||'').split('|').filter(Boolean);
+  document.getElementById(containerId).innerHTML = options.map((o,i)=>`
+    <label class="checkline"><input type="checkbox" id="${prefix}${i}" value="${esc(o)}" ${selected.includes(o)?'checked':''}> ${esc(o)}</label>`).join('');
+}
+function readCheckboxGroup(containerId){
+  return Array.from(document.getElementById(containerId).querySelectorAll('input[type=checkbox]:checked')).map(i=>i.value).join('|');
+}
+function populateSelect(id, options, selectedVal){
+  const sel = document.getElementById(id);
+  if(!sel) return;
+  sel.innerHTML = '<option value="">Selecciona…</option>' + options.map(o=>`<option value="${esc(o)}" ${o===selectedVal?'selected':''}>${esc(o)}</option>`).join('');
+}
+
+/* ---- Paso 1: criterios ---- */
+['f_ocurrencias_mes','f_costo','f_horas','f_criticidad'].forEach(id=>{
+  document.addEventListener('input', e=>{ if(e.target.id===id) evaluateCriteria(); });
+  document.addEventListener('change', e=>{ if(e.target.id===id) evaluateCriteria(); });
+});
+function evaluateCriteria(){
+  const ocurrencias = parseFloat(val('f_ocurrencias_mes'))||0;
+  const costo = parseFloat(val('f_costo'))||0;
+  const horas = parseFloat(val('f_horas'))||0;
+  const criticidad = val('f_criticidad')||'A';
+  const critRep = ocurrencias > 3;
+  const critCrit = criticidad === 'A';
+  const critEco = costo > 30000000;
+  const critProd = horas > 3;
+  const anyCriteria = critRep||critCrit||critEco||critProd;
+  const items = [
+    ['Repetitividad (>3 veces/mes)', critRep],
+    ['Criticidad A', critCrit],
+    ['Impacto económico (>$30M COP)', critEco],
+    ['Impacto en producción (>3 h)', critProd],
+  ];
+  document.getElementById('criteriaResult').innerHTML = `
+    <div class="grid grid-4" style="margin:10px 0;">
+      ${items.map(([label,ok])=>`<div class="badge ${ok?'badge-critical':'badge-neutral'}" style="justify-content:center; padding:8px;">${ok?'✔':'—'} ${label}</div>`).join('')}
+    </div>
+    <div class="callout ${anyCriteria?'warn':'ok'}">
+      ${anyCriteria ? '⚠ Esta falla <b>cumple criterio(s) de la política</b> para ejecutar ACR.' : '✔ No se identifican criterios obligatorios. Puedes aplicar ACR igualmente si el Pareto de fallas lo prioriza (deja la justificación).'}
+    </div>`;
+  // Plazo de convocatoria
+  const fechaDet = val('f_fecha_deteccion');
+  const plazoDias = PLAZO_DIAS[criticidad] || 21;
+  let plazoTxt = '';
+  if(fechaDet){
+    const d = new Date(fechaDet+'T00:00:00');
+    d.setDate(d.getDate()+plazoDias);
+    const fechaLimite = d.toISOString().slice(0,10);
+    document.getElementById('convocatoriaBox').innerHTML = `Según la criticidad <b>${criticidad}</b>, el equipo debe convocarse antes del <b>${fechaLimite}</b> (${plazoDias} días desde la detección).`;
+    state._fechaLimiteConvocatoria = fechaLimite;
+    state._plazoDias = plazoDias;
+  } else {
+    document.getElementById('convocatoriaBox').innerHTML = 'Ingresa la fecha de detección para calcular el plazo límite de convocatoria del equipo.';
+  }
+  if(!val('f_aplica_acr')) document.getElementById('f_aplica_acr').value = anyCriteria ? 'si':'no';
+  state._critRep=critRep; state._critCrit=critCrit; state._critEco=critEco; state._critProd=critProd;
+}
+
+/* ---- Paso 5: Ishikawa, ideas, 5 porqués ---- */
+function renderFishbone(){
+  document.getElementById('fishboneBox').innerHTML = CATS_6M.map(cat=>{
+    const causas = state.causas.filter(c=>c.categoria===cat.key);
+    return `<div class="fishbone-cat">
+      <h4><span class="m-dot" style="background:${cat.color}"></span>${cat.key}</h4>
+      <div id="causas_${sanitizeId(cat.key)}">${causas.map(c=>causaChip(c)).join('')}</div>
+      <div class="dyn-row" style="margin-top:6px;">
+        <input type="text" id="new_causa_${sanitizeId(cat.key)}" placeholder="Agregar causa posible…">
+        <button class="btn btn-sm" onclick="addCausa('${cat.key}')">+ agregar</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function sanitizeId(s){ return s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,'_'); }
+function causaChip(c){
+  const idx = state.causas.indexOf(c);
+  return `<span class="chip ${c.es_raiz?'is-root':''}">
+    <label style="display:flex; align-items:center; gap:5px; cursor:pointer;">
+      <input type="checkbox" ${c.es_raiz?'checked':''} onchange="toggleCausaRaiz(${idx})"> ${esc(c.causa)}
+    </label>
+    <button onclick="removeCausa(${idx})" title="Eliminar">×</button>
+  </span>`;
+}
+window.addCausa = function(categoria){
+  const inputId = 'new_causa_'+sanitizeId(categoria);
+  const input = document.getElementById(inputId);
+  const texto = input.value.trim();
+  if(!texto) return;
+  state.causas.push({categoria, causa:texto, es_raiz:false});
+  input.value='';
+  renderFishbone();
+};
+window.toggleCausaRaiz = function(idx){ state.causas[idx].es_raiz = !state.causas[idx].es_raiz; renderFishbone(); };
+window.removeCausa = function(idx){ state.causas.splice(idx,1); renderFishbone(); };
+
+function renderIdeas(){
+  document.getElementById('ideasBox').innerHTML = state.ideas.map((idea,i)=>`
+    <div class="dyn-row"><input type="text" value="${esc(idea.idea)}" onchange="updateIdea(${i}, this.value)"><button class="btn btn-sm btn-danger" onclick="removeIdea(${i})">✕</button></div>`).join('')
+    || '<p class="muted">Aún no hay ideas registradas.</p>';
+}
+document.getElementById('btnAddIdea').addEventListener('click', ()=>{ state.ideas.push({idea:''}); renderIdeas(); });
+window.updateIdea = function(i,v){ state.ideas[i].idea = v; };
+window.removeIdea = function(i){ state.ideas.splice(i,1); renderIdeas(); };
+
+function renderPorques(){
+  document.getElementById('porquesBox').innerHTML = state.porques.map((p,i)=>`
+    <div class="grid grid-2" style="margin-bottom:8px;">
+      <div class="field"><label>${p.nivel}. ¿Por qué?</label><input type="text" value="${esc(p.pregunta)}" onchange="updatePorque(${i},'pregunta',this.value)"></div>
+      <div class="field"><label>Respuesta</label><input type="text" value="${esc(p.respuesta)}" onchange="updatePorque(${i},'respuesta',this.value)"></div>
+    </div>`).join('');
+}
+window.updatePorque = function(i,field,v){ state.porques[i][field]=v; };
+
+/* ---- Paso 7: plan de acción ---- */
+function renderAcciones(){
+  const rows = state.acciones.map((a,i)=>`
+    <tr>
+      <td><select onchange="updateAccion(${i},'tipo',this.value)">${TIPOS_ACCION.map(t=>`<option ${a.tipo===t?'selected':''}>${t}</option>`).join('')}</select></td>
+      <td><textarea style="min-height:40px;" onchange="updateAccion(${i},'accion',this.value)">${esc(a.accion)}</textarea></td>
+      <td><input type="date" value="${a.fecha_programada||''}" onchange="updateAccion(${i},'fecha_programada',this.value)"></td>
+      <td><input type="text" value="${esc(a.responsable)}" onchange="updateAccion(${i},'responsable',this.value)"></td>
+      <td><input type="text" value="${esc(a.indicador)}" onchange="updateAccion(${i},'indicador',this.value)"></td>
+      <td><select onchange="updateAccion(${i},'estado',this.value)">${ESTADOS_ACCION.map(s=>`<option ${a.estado===s?'selected':''}>${s}</option>`).join('')}</select></td>
+      <td><button class="btn btn-sm btn-danger" onclick="removeAccion(${i})">✕</button></td>
+    </tr>`).join('');
+  document.getElementById('accionesTable').innerHTML = `
+    <thead><tr><th>Tipo</th><th>Acción</th><th>Fecha</th><th>Responsable</th><th>Indicador</th><th>Estado</th><th></th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="7" class="muted">Sin acciones aún.</td></tr>'}</tbody>`;
+}
+document.getElementById('btnAddAccion').addEventListener('click', ()=>{
+  state.acciones.push({tipo:'Correctiva',accion:'',fecha_programada:'',responsable:'',indicador:'',eficacia_esperada:'',estado:'Abierta',evidencia:'',fecha_cierre:''});
+  renderAcciones();
+});
+window.updateAccion = function(i,field,v){ state.acciones[i][field]=v; };
+window.removeAccion = function(i){ state.acciones.splice(i,1); renderAcciones(); };
+
+/* ---- Paso 8: seguimiento ---- */
+function renderSeguimiento(){
+  document.getElementById('seguimientoBox').innerHTML = state.seguimiento.map((s,i)=>`
+    <div class="grid grid-3" style="margin-bottom:8px;">
+      <div class="field"><label>Fecha</label><input type="date" value="${s.fecha||''}" onchange="updateSeg(${i},'fecha',this.value)"></div>
+      <div class="field"><label>Responsable</label><input type="text" value="${esc(s.responsable)}" onchange="updateSeg(${i},'responsable',this.value)"></div>
+      <div class="field"><label>Comentario</label><input type="text" value="${esc(s.comentario)}" onchange="updateSeg(${i},'comentario',this.value)"></div>
+    </div>`).join('') || '<p class="muted">Sin registros de seguimiento.</p>';
+}
+document.getElementById('btnAddSeguimiento').addEventListener('click', ()=>{ state.seguimiento.push({fecha:'',comentario:'',responsable:''}); renderSeguimiento(); });
+window.updateSeg = function(i,field,v){ state.seguimiento[i][field]=v; };
+
+/* ---- Paso 9: eficacia ---- */
+['f_mtbf_antes','f_mtbf_despues','f_disp_antes','f_disp_despues'].forEach(id=>{
+  document.addEventListener('input', e=>{ if(e.target.id===id) evaluateEficacia(); });
+});
+function evaluateEficacia(){
+  const mAntes = parseFloat(val('f_mtbf_antes')), mDespues = parseFloat(val('f_mtbf_despues'));
+  const el = document.getElementById('eficaciaResult');
+  if(isNaN(mAntes) || isNaN(mDespues)){ el.className='callout'; el.textContent='Ingresa el MTBF antes y después para calcular la mejora.'; return; }
+  const mejora = mAntes>0 ? ((mDespues-mAntes)/mAntes*100) : 0;
+  if(mDespues > mAntes){
+    el.className='callout ok';
+    el.innerHTML = `✔ MTBF mejoró ${mejora.toFixed(1)}% (${mAntes}h → ${mDespues}h). Evidencia de eficacia del plan de acción.`;
+    setVal('f_eficacia_verificada','Sí');
+  } else {
+    el.className='callout warn';
+    el.innerHTML = `⚠ El MTBF no mejoró (${mAntes}h → ${mDespues}h). Revisa si el plan de acción atacó la causa raíz real.`;
+    setVal('f_eficacia_verificada','No');
+  }
+}
+
+/* ---- Leer formulario -> estado ---- */
+function readStepIntoState(step){
+  const a = state.acr; if(!a) return;
+  if(step===1){
+    a.equipo=val('f_equipo'); a.linea=val('f_linea'); a.criticidad=val('f_criticidad');
+    a.fecha_deteccion=val('f_fecha_deteccion'); a.ot_numero=val('f_ot_numero');
+    a.ocurrencias_mes=val('f_ocurrencias_mes'); a.costo_reparacion_cop=val('f_costo'); a.horas_indisponibilidad=val('f_horas');
+    a.justificacion_no_acr=val('f_justificacion'); a.aplica_acr=val('f_aplica_acr');
+    a.criterio_repetitividad=!!state._critRep; a.criterio_criticidad_a=!!state._critCrit;
+    a.criterio_impacto_economico=!!state._critEco; a.criterio_impacto_produccion=!!state._critProd;
+    a.fecha_limite_convocatoria=state._fechaLimiteConvocatoria||''; a.plazo_dias=state._plazoDias||'';
+  }
+  if(step===2){
+    a.fecha_creacion=val('f_fecha_creacion'); a.proceso_responsable=val('f_proceso_responsable');
+    a.reportado_por=val('f_reportado_por'); a.estado=val('f_estado');
+    a.fuente_informacion=readCheckboxGroup('fuenteInfoBox'); a.metodologia=readCheckboxGroup('metodologiaBox');
+  }
+  if(step===3){ a.equipo_analisis=val('f_equipo_analisis'); }
+  if(step===4){
+    a.que_paso=val('f_que_paso'); a.donde=val('f_donde'); a.cuando=val('f_cuando');
+    a.cuanto=val('f_cuanto'); a.quien_detecto=val('f_quien_detecto');
+    a.iso_clase_equipo=val('f_iso_clase'); a.iso_modo_falla=val('f_iso_modo'); a.iso_mecanismo_falla=val('f_iso_mecanismo');
+  }
+  if(step===6){
+    a.causa_raiz_fisica=val('f_causa_fisica'); a.causa_raiz_humana=val('f_causa_humana'); a.causa_raiz_latente=val('f_causa_latente');
+  }
+  if(step===9){
+    a.mtbf_antes=val('f_mtbf_antes'); a.mtbf_despues=val('f_mtbf_despues');
+    a.disponibilidad_antes=val('f_disp_antes'); a.disponibilidad_despues=val('f_disp_despues');
+    a.fecha_cierre=val('f_fecha_cierre'); a.responsable_cierre=val('f_responsable_cierre');
+    a.ruta_evidencia=val('f_ruta_evidencia'); a.eficacia_verificada=val('f_eficacia_verificada');
+  }
+}
+
+/* ---- Guardar ---- */
+document.getElementById('btnSaveAcr').addEventListener('click', saveAcr);
+async function saveAcr(){
+  readStepIntoState(state.wizardStep);
+  try{
+    const payload = { acr: state.acr, causas: state.causas, porques: state.porques, ideas: state.ideas, acciones: state.acciones, seguimiento: state.seguimiento };
+    const res = await apiPost('saveAcr', payload);
+    state.acr.id = res.id;
+    alert('ACR guardado correctamente.');
+    loadDashboard();
+  }catch(e){ alert('No se pudo guardar: '+e.message); }
+}
+
+/* ==========================================================================
+   IMPRESIÓN / EXPORTAR (formato equivalente a Formato ACR)
+   ========================================================================== */
+document.getElementById('btnPrint').addEventListener('click', ()=>{
+  readStepIntoState(state.wizardStep);
+  renderPrintArea();
+  window.print();
+});
+function renderPrintArea(){
+  const a = state.acr;
+  const causasHtml = CATS_6M.map(cat=>{
+    const items = state.causas.filter(c=>c.categoria===cat.key);
+    if(!items.length) return '';
+    return `<b>${cat.key}:</b> ${items.map(c=>esc(c.causa)+(c.es_raiz?' (posible causa raíz)':'')).join('; ')}<br>`;
+  }).join('');
+  const porquesHtml = state.porques.map(p=>`<tr><td>${p.nivel}. ¿Por qué ${esc(p.pregunta)}?</td><td>R/ ${esc(p.respuesta)}</td></tr>`).join('');
+  const ideasHtml = state.ideas.map((i,idx)=>`${idx+1}. ${esc(i.idea)}`).join('<br>');
+  const accionesHtml = state.acciones.map(x=>`<tr><td>${esc(x.tipo)}</td><td>${esc(x.accion)}</td><td>${x.fecha_programada||''}</td><td>${esc(x.responsable)}</td><td>${esc(x.indicador)}</td><td>${esc(x.estado)}</td></tr>`).join('');
+  const seguimientoHtml = state.seguimiento.map(s=>`<tr><td>${s.fecha||''}</td><td>${esc(s.comentario)}</td><td>${esc(s.responsable)}</td></tr>`).join('');
+
+  document.getElementById('printArea').innerHTML = `
+    <h2>FORMATO ACR — ACCIONES CORRECTIVAS Y DE MEJORA</h2>
+    <section>
+      <b>Fecha de elaboración:</b> ${a.fecha_creacion||''} &nbsp; <b>Proceso responsable:</b> ${esc(a.proceso_responsable)} &nbsp; <b>Reportado por:</b> ${esc(a.reportado_por)}<br>
+      <b>Equipo/activo:</b> ${esc(a.equipo)} (${esc(a.linea)}) &nbsp; <b>Criticidad:</b> ${esc(a.criticidad)} &nbsp; <b>OT:</b> ${esc(a.ot_numero)} &nbsp; <b>Estado:</b> ${esc(a.estado)}<br>
+      <b>Fuente de información:</b> ${esc((a.fuente_informacion||'').split('|').join(', '))}<br>
+      <b>Metodología utilizada:</b> ${esc((a.metodologia||'').split('|').join(', '))}
+    </section>
+    <section><b>Descripción de la no conformidad / falla:</b><br>
+      Qué: ${esc(a.que_paso)}<br>Dónde: ${esc(a.donde)} — Cuándo: ${esc(a.cuando)} — Cuánto: ${esc(a.cuanto)} — Quién detectó: ${esc(a.quien_detecto)}<br>
+      <b>Clasificación ISO 14224:</b> Clase de equipo: ${esc(a.iso_clase_equipo)||'—'} · Modo de falla: ${esc(a.iso_modo_falla)||'—'} · Mecanismo de falla: ${esc(a.iso_mecanismo_falla)||'—'}
+    </section>
+    <section><b>Equipo de análisis:</b><br>${esc(a.equipo_analisis).replace(/\n/g,'<br>')}</section>
+    <section><b>Diagrama espina de pescado (Ishikawa):</b><br>${causasHtml||'—'}</section>
+    <section><b>Lluvia de ideas:</b><br>${ideasHtml||'—'}</section>
+    <section><b>5 Porqués:</b><table>${porquesHtml}</table></section>
+    <section><b>Causa raíz:</b><br>Física: ${esc(a.causa_raiz_fisica)}<br>Humana: ${esc(a.causa_raiz_humana)}<br>Latente/sistémica: ${esc(a.causa_raiz_latente)}</section>
+    <section><b>Plan de acción:</b><table><tr><th>Tipo</th><th>Acción</th><th>Fecha</th><th>Responsable</th><th>Indicador</th><th>Estado</th></tr>${accionesHtml}</table></section>
+    <section><b>Seguimiento:</b><table><tr><th>Fecha</th><th>Comentario</th><th>Responsable</th></tr>${seguimientoHtml}</table></section>
+    <section><b>Cierre:</b> Fecha: ${a.fecha_cierre||''} — Responsable: ${esc(a.responsable_cierre)}<br>
+      MTBF antes/después: ${a.mtbf_antes||'—'} / ${a.mtbf_despues||'—'} h — Disponibilidad antes/después: ${a.disponibilidad_antes||'—'} / ${a.disponibilidad_despues||'—'} %<br>
+      Eficacia verificada: ${esc(a.eficacia_verificada)} — Evidencias: ${esc(a.ruta_evidencia)}
+    </section>`;
+  document.getElementById('printArea').classList.add('show');
+}
+
+/* ==========================================================================
+   INICIO
+   ========================================================================== */
+(async function init(){
+  if(!state.apiUrl){ document.getElementById('configPanel').style.display='block'; renderConfigNeeded(); }
+  else { await testConnection(); }
+  startNewAcr();
+  switchView('dashboard');
+})();
+</script>
+</body>
+</html>
