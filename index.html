@@ -215,6 +215,7 @@
     <button data-view="wizard">ACR nuevo / editar</button>
     <button data-view="listado">Listado de ACR</button>
     <button data-view="acciones">Plan de acción</button>
+    <button data-view="resultados">Resultados</button>
     <button data-view="ayuda">Política ACR</button>
   </nav>
   <div class="topbar-right">
@@ -265,7 +266,7 @@
           </div>
           <div class="btn-row" style="margin-top:0;">
             <button class="btn btn-sm" id="btnParetoEquipo">Por equipo</button>
-            <button class="btn btn-sm" id="btnParetoModo">Por modo de falla (ISO 14224)</button>
+            <button class="btn btn-sm" id="btnParetoModo">Por causa de falla (ISO 14224)</button>
           </div>
         </div>
         <div class="chart-wrap" id="paretoChart"></div>
@@ -310,8 +311,10 @@
             <div class="field"><label>Línea</label>
               <select id="f_linea">
                 <option value="">Selecciona…</option>
-                <option>Laminadora 1</option><option>Contiroll</option><option>Finalizado</option>
-                <option>Preprensa</option><option>Servicios industriales</option><option>Otra</option>
+                <option>Trituración</option><option>Astillado y Descortezado</option>
+                <option>Limpieza de Reciclado</option><option>Molinos</option><option>Secadero</option>
+                <option>Windsifter</option><option>Contiroll</option><option>Finalizado</option>
+                <option>Laminados 1</option><option>Laminados 2</option><option>Servicios Industriales</option>
               </select>
             </div>
             <div class="field"><label>Criticidad del activo (matriz de criticidad)</label>
@@ -398,11 +401,12 @@
       </div>
       <div class="card">
         <div class="card-title">Clasificación normalizada ISO 14224:2016</div>
-        <div class="card-sub">Estandariza la falla con la taxonomía de clase de equipo, modo de falla y mecanismo de falla de la norma ISO 14224 (datos de confiabilidad y mantenimiento). Esto permite comparar y agregar fallas entre activos de forma consistente, alineado con el sistema de gestión de activos ISO 55000 (decisiones basadas en riesgo y criticidad).</div>
+        <div class="card-sub">Estandariza la falla con la taxonomía de clase de equipo, causa de falla, mecanismo de falla y causa raíz asociada, basada en el catálogo de fallas típicas de los equipos de línea (planta de tablero/chip) y alineada con la norma ISO 14224 (datos de confiabilidad y mantenimiento) y el sistema de gestión de activos ISO 55000 (decisiones basadas en riesgo y criticidad).</div>
         <div class="grid grid-3">
           <div class="field"><label>Clase de equipo</label><select id="f_iso_clase"></select></div>
-          <div class="field"><label>Modo de falla</label><select id="f_iso_modo"></select></div>
+          <div class="field"><label>Causa de falla</label><select id="f_iso_modo"></select></div>
           <div class="field"><label>Mecanismo de falla</label><select id="f_iso_mecanismo"></select></div>
+          <div class="field"><label>Causa raíz (según equipo)</label><select id="f_iso_causa_raiz"></select></div>
         </div>
       </div>
     </div>
@@ -535,6 +539,37 @@
     </div>
   </section>
 
+  <!-- ============================= RESULTADOS / RESUMEN EJECUTIVO ============================= -->
+  <section class="view" id="view-resultados">
+    <div class="card" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+      <div>
+        <h2>Resultados de la ejecución de ACR</h2>
+        <div class="muted" style="font-size:12.5px;">Vista pensada para exponer resultados: disciplina de proceso, impacto real y madurez del análisis.</div>
+      </div>
+      <button class="btn" id="btnRefreshResultados">↻ Actualizar</button>
+    </div>
+
+    <div class="grid grid-3" id="resultadosKpis"></div>
+
+    <div class="card" style="margin-top:16px;">
+      <div class="card-title">Tiempo de ciclo (detección → cierre) vs. plazo objetivo por criticidad</div>
+      <div class="card-sub">El plazo objetivo es el mismo que exige la política para convocar al equipo de análisis (A: 1 semana, B: 2 semanas, C: 3 semanas), usado aquí como referencia de qué tan rápido se está cerrando el ACR completo.</div>
+      <div class="chart-wrap" id="cicloChart"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Reducción de fallas repetitivas mes a mes</div>
+      <div class="card-sub">Ocurrencias en las que un mismo equipo volvió a fallar dentro del mismo mes calendario (más allá de la primera vez). La promesa de un ACR es que esta cifra baje con el tiempo.</div>
+      <div class="chart-wrap" id="repeticionesChart"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Distribución de causas raíz por tipo</div>
+      <div class="card-sub">% de los ACR que documentaron cada tipo de causa. Un programa maduro no se queda solo en la causa física: cada vez identifica más causas humanas y, sobre todo, latentes/sistémicas.</div>
+      <div class="chart-wrap" id="causaRaizChart"></div>
+    </div>
+  </section>
+
   <!-- ============================= AYUDA / POLÍTICA ============================= -->
   <section class="view" id="view-ayuda">
     <div class="card">
@@ -578,7 +613,7 @@
       <div class="grid grid-2">
         <div>
           <h4>ISO 14224:2016 — Datos de confiabilidad y mantenimiento</h4>
-          <p class="secondary-text">Cada ACR se clasifica con la taxonomía estándar de la norma: <b>clase de equipo</b>, <b>modo de falla</b> y <b>mecanismo de falla</b> (paso 4 del asistente). Esto permite comparar fallas entre activos distintos de forma consistente y priorizar con el Pareto por modo de falla del tablero, en vez de depender de descripciones libres.</p>
+          <p class="secondary-text">Cada ACR se clasifica con la taxonomía estándar de la norma: <b>clase de equipo</b>, <b>causa de falla</b>, <b>mecanismo de falla</b> y <b>causa raíz</b> asociada (paso 4 del asistente), tomadas del catálogo de fallas típicas de los equipos de línea. Esto permite comparar fallas entre activos distintos de forma consistente y priorizar con el Pareto por causa de falla del tablero, en vez de depender de descripciones libres.</p>
         </div>
         <div>
           <h4>ISO 55000 — Gestión de activos</h4>
@@ -590,7 +625,7 @@
         <li>Causa raíz clasificada en <b>física, humana y latente/sistémica</b> (evita quedarse en el síntoma).</li>
         <li>Verificación de <b>eficacia con datos</b> (MTBF y disponibilidad antes/después), no solo "acción cerrada".</li>
         <li>Semáforo automático de <b>vencimiento</b> de convocatoria y de acciones del plan.</li>
-        <li>Priorización visual con <b>Pareto</b> por equipo y por modo de falla ISO 14224.</li>
+        <li>Priorización visual con <b>Pareto</b> por equipo y por causa de falla ISO 14224.</li>
       </ul>
     </div>
   </section>
@@ -640,15 +675,119 @@ const ISO_CLASES_EQUIPO = ['Rotativo (bombas, compresores, motores, turbinas, ve
   'Térmico — generación de calor (calderas, calentadores)',
   'Térmico — refrigeración y climatización (chillers, torres de enfriamiento)',
   'Dispositivos de seguridad (válvulas de alivio, PCI, paros de emergencia)',
-  'Estructural (estructuras, soportes, cimentaciones)', 'Otro'];
-// Modos de falla estandarizados (Anexo de modos de falla, ISO 14224)
-const ISO_MODOS_FALLA = ['Falla al arrancar bajo demanda', 'Falla al detener bajo demanda',
-  'Falla al funcionar bajo demanda', 'Parada espuria', 'Operación espuria',
-  'Bajo rendimiento / caudal bajo', 'Alto rendimiento / caudal alto', 'Salida errática',
-  'Fuga interna', 'Fuga externa — medio de proceso', 'Fuga externa — medio utilitario',
-  'Obstrucción / taponamiento', 'Vibración', 'Ruido', 'Sobrecalentamiento',
-  'Rotura / deficiencia estructural', 'Desviación de parámetro', 'Problema menor en servicio',
-  'Lectura anormal de instrumento', 'Falla no detectada (oculta)', 'Otro / no clasificado'];
+  'Estructural (estructuras, soportes, cimentaciones)',
+  // Clases complementarias según el catálogo de equipos de línea (planta de tablero/chip)
+  'Acabado y empaque (Lijadoras Steinemann, Ruedas pisadoras, Ventosas, Zunchadoras automáticas)',
+  'Bombeo y vacío (Bombas centrífugas, Compresores de aire, Bombas de cavidades progresivas, Bombas de diafragma, Bombas de vacío de paletas)',
+  'Instrumentación y control eléctrico (Variadores de velocidad, Contactores, Relés térmicos, Sensores inductivos)',
+  'Mezclado y dosificación (Agitadores rotativos, Agitadores de émbolo, Banda báscula (weigh feeder), Mezcladores de paletas)',
+  'Prensado y formación (Prensas continuas, Prensas de ciclo corto, Rodillos grafilados, Preprensas Contiroll, Bandas metálicas)',
+  'Reducción y clasificación de tamaño (Molinos, Refinadores, Trituradores, Astilladoras, Dynascreen (criba de clasificación de astilla))',
+  'Secado y combustión (Cámara de combustión, Tambor secador, Calderas de aceite térmico, Enfriadores)',
+  'Separación, limpieza de aire y polvo (Bandas magnéticas, Ciclones, Ventiladores centrífugos, Sopladores de lóbulos, Filtros de polvo)',
+  'Sistemas hidráulicos y neumáticos (Unidades hidráulicas, Válvulas hidráulicas, Bombas hidráulicas de pistón, Bombas hidráulicas de engranajes, Electroválvulas)',
+  'Transmisión y elementos mecánicos (Motores eléctricos, Cajas reductoras, Ejes, Rodillos, Cilindros neumáticos)',
+  'Transporte de material a granel (Tornillos sinfín de transporte, Bandas de transporte, Elevador de cangilones, Válvulas divertoras, Válvulas rotativas)',
+  'Otro'];
+// Causas de falla comunes por equipo (catálogo de fallas típicas de los equipos de línea, planta de tablero/chip)
+const ISO_CAUSAS_FALLA = [
+  'Acumulación de material bajo la banda', 'Acumulación de metal no descargado',
+  'Acumulación/adherencia de material en el eje y la carcasa', 'Adherencia de material/resina',
+  'Adherencia de resina/material en la superficie', 'Adherencia deficiente a la superficie',
+  'Aflojamiento por vibración', 'Agrietamiento por temperatura',
+  'Atascamiento / bloqueo por sobrecarga de material', 'Atasco del carrete',
+  'Atasco del núcleo/carrete', 'Atasco del rotor', 'Atasco del zuncho en el mecanismo',
+  'Atasco en la bota del elevador', 'Banda descentrada / se corre hacia un lado',
+  'Caída de presión/caudal', 'Cavitación', 'Contaminación del aceite hidráulico', 'Corrosión',
+  'Corrosión de la estructura metálica', 'Daño del bimetal', 'Daño del sensor',
+  'Daño por armónicos/transitorios eléctricos', 'Deflexión (pandeo)', 'Deformación (ondulación)',
+  'Deformación (pandeo)', 'Deformación del tambor (ovalización)',
+  'Deformación o pandeo del eje central', 'Deformación por sobrecalentamiento',
+  'Deformación/rayado del disco', 'Degradación térmica del aceite',
+  'Desafilado/desgaste de dientes', 'Desalineación', 'Desalineación de columnas/guías',
+  'Desalineación de la banda', 'Desalineación de la estructura', 'Desalineación del corte',
+  'Desalineación entre ejes', 'Desbalanceo de masas excéntricas',
+  'Desbalanceo del rodete (impulsor)', 'Desbalanceo del rotor',
+  'Desbalanceo del sistema vibratorio', 'Desgaste / agrietamiento',
+  'Desgaste / contacto entre lóbulos', 'Desgaste / desafilado de cuchillas',
+  'Desgaste / erosión de las aspas', 'Desgaste / perforación de la pared interna (abrasión)',
+  'Desgaste acelerado de pastillas', 'Desgaste acelerado de placas/discos refinadores',
+  'Desgaste acelerado del material de fricción', 'Desgaste de álabes/deflectores internos',
+  'Desgaste de anillos/pistones o rodetes (tornillo)', 'Desgaste de bandas de acero (steel belts)',
+  'Desgaste de crucetas/agujas', 'Desgaste de cuchillas/martillos trituradores',
+  'Desgaste de discos separadores', 'Desgaste de elementos de criba/limpieza',
+  'Desgaste de elementos elásticos (goma/nylon)', 'Desgaste de empaquetaduras del vástago',
+  'Desgaste de engranajes', 'Desgaste de engranajes y carcasa', 'Desgaste de guías/rieles',
+  'Desgaste de la banda de pesaje', 'Desgaste de la banda de rodadura',
+  'Desgaste de la banda del separador', 'Desgaste de la banda formadora',
+  'Desgaste de la banda/rodillo abrasivo', 'Desgaste de la compuerta/flap interno',
+  'Desgaste de la superficie de contacto', 'Desgaste de la superficie de rodadura',
+  'Desgaste de llantas de rodadura y rodillos de apoyo',
+  'Desgaste de martillos, cuchillas o placas de impacto', 'Desgaste de paletas',
+  'Desgaste de paletas de mezclado', 'Desgaste de paletas internas de volteo',
+  'Desgaste de paletas/aspas', 'Desgaste de pasadores y bujes',
+  'Desgaste de pistones/placa oscilante', 'Desgaste de platos calientes',
+  'Desgaste de rejillas/mallas transportadoras', 'Desgaste de resortes/soportes antivibratorios',
+  'Desgaste de rodamientos a alta velocidad', 'Desgaste de rodillos de tensado',
+  'Desgaste de ruedas/rodamientos', 'Desgaste del asiento/obturador',
+  'Desgaste del grafilado (pérdida de agarre)', 'Desgaste del impulsor y la carcasa',
+  'Desgaste del rotor y el estator', 'Desgaste del rotor y la carcasa',
+  'Desgaste en zonas de apoyo (chumaceras)', 'Desgaste excesivo del sinfín (hélice) y la camisa',
+  'Desgaste interno (carrete/asiento)', 'Desgaste irregular de la superficie',
+  'Desgaste o rotura de la banda/cadena porta-cangilones',
+  'Desgaste por fricción con rodillos guía', 'Desgaste prematuro de rodillos (idlers)',
+  'Desgaste/corrosión de paredes internas', 'Desgaste/desafilado de cuchillas de refilado',
+  'Desgaste/elongación', 'Desgaste/picadura de contactos', 'Deslizamiento (patinaje)',
+  'Desviación en la medición de peso', 'Deterioro del refractario interno', 'Disparo intempestivo',
+  'Disparo por sobrecorriente', 'Elongación / desgaste de la cadena', 'Elongación excesiva',
+  'Falla de aislamiento (cortocircuito)', 'Falla de celdas de carga',
+  'Falla de detección (falso positivo/negativo)', 'Falla de la bobina',
+  'Falla de la bobina (no energiza)', 'Falla de la bomba hidráulica',
+  'Falla de las válvulas de limpieza (diafragma)', 'Falla de módulos de potencia (IGBT)',
+  'Falla de rodamientos', 'Falla de rodamientos de chumaceras', 'Falla de rodamientos de los ejes',
+  'Falla de rodamientos internos', 'Falla de rodamientos principales',
+  'Falla de rodillos de la sección de calentamiento', 'Falla de sello mecánico o prensaestopas',
+  'Falla de sistemas de descarga (vibradores, fluidificadores)',
+  'Falla de ventiladores de enfriamiento', 'Falla del actuador (accionamiento)',
+  'Falla del cableado/conector', 'Falla del motovibrador',
+  'Falla del sistema de accionamiento (neumático/eléctrico)',
+  'Falla del sistema de presión inicial', 'Falla del sistema de tracción/frenado',
+  'Falla del sistema hidráulico de cierre', 'Falla en el avance/retroceso',
+  'Falla en el sellado/soldadura del zuncho', 'Falla en no disparar ante sobrecarga',
+  'Fatiga del vástago (rotura)', 'Fatiga y agrietamiento', 'Fatiga y rotura',
+  'Fatiga y rotura de mallas', 'Fatiga y rotura por flexión',
+  'Formación de bóvedas o puentes de material (atasco)', 'Formación de condensado excesivo',
+  'Formación excesiva de hollín/incrustaciones', 'Fuga cruzada entre vías',
+  'Fuga de aceite en sellos', 'Fuga de aceite por retenedores', 'Fuga de aire (neumáticas)',
+  'Fuga de aire por los sellos laterales', 'Fuga de aire por sellos internos',
+  'Fuga de material por el prensaestopas', 'Fuga de material por sello deficiente',
+  'Fuga en bridas/uniones', 'Fuga en el sello del eje', 'Fuga en el sello mecánico principal',
+  'Fuga en sello mecánico', 'Fuga externa', 'Fuga interna/externa', 'Fuga por sellos del eje',
+  'Fugas en el sistema hidráulico de presión', 'Fugas en mangueras/racores',
+  'Incrustación/coquización en tubos', 'Marcas/defectos en el producto (lijado irregular)',
+  'Obstrucción / colmatación de mangas filtrantes', 'Obstrucción de ductos',
+  'Obstrucción de ductos de aire', 'Obstrucción en la descarga inferior',
+  'Obstrucción por acumulación de material', 'Patinaje del tambor motriz',
+  'Pérdida de cebado/succión', 'Pérdida de coeficiente de fricción',
+  'Pérdida de eficiencia de clasificación', 'Pérdida de eficiencia de separación',
+  'Pérdida de poder de captura magnética', 'Pérdida de succión', 'Pérdida de vacío/rendimiento',
+  'Rayado del vástago', 'Rotura', 'Rotura de acoples o ejes',
+  'Rotura de cangilones o pernos de sujeción', 'Rotura de correas de transmisión',
+  'Rotura de dientes o placa', 'Rotura de ejes portadiscos', 'Rotura de eslabones',
+  'Rotura de eslabones o paletas', 'Rotura de malla/tamiz', 'Rotura de mangas filtrantes',
+  'Rotura de pernos porta-cuchillas', 'Rotura de resortes/soportes',
+  'Rotura del cuerpo de la ventosa', 'Rotura del diafragma', 'Rotura del eje',
+  'Rotura o desgarro de la banda', 'Rotura por fatiga', 'Ruido excesivo',
+  'Salto de la cadena en el piñón', 'Sobrecalentamiento',
+  'Sobrecalentamiento de la banda de acero', 'Sobrecalentamiento de rodamientos del eje principal',
+  'Sobrecalentamiento de rodamientos principales', 'Sobrecalentamiento de rodamientos superiores',
+  'Sobrecalentamiento del aceite hidráulico', 'Sobrecalentamiento del devanado',
+  'Sobrecalentamiento del equipo', 'Sobrecalentamiento del estator (elastómero)',
+  'Sobrecalentamiento del sistema', 'Sobrecalentamiento del sistema de contacto',
+  'Soldadura de contactos', 'Vibración al frenar', 'Vibración en el eje portacuchillas',
+  'Vibración excesiva', 'Vibración excesiva del disco',
+  'Vibración excesiva del disco portacuchillas', 'Vibración excesiva del eje',
+  'Vibración por holgura', 'Otra / no clasificada'];
 // Mecanismos de falla estandarizados (Anexo de mecanismos de falla, ISO 14224)
 const ISO_MECANISMOS_FALLA = ['Desgaste / abrasión', 'Fatiga', 'Corrosión', 'Erosión',
   'Sobrecarga mecánica', 'Deformación', 'Falla eléctrica — cortocircuito',
@@ -657,9 +796,219 @@ const ISO_MECANISMOS_FALLA = ['Desgaste / abrasión', 'Fatiga', 'Corrosión', 'E
   'Contaminación / suciedad', 'Falta de lubricación', 'Deficiencia de diseño o fabricación',
   'Error humano — operación', 'Error humano — mantenimiento',
   'Condiciones ambientales / externas', 'Causa desconocida', 'Otro'];
+// Causa raíz asociada por equipo (catálogo de fallas típicas de los equipos de línea, planta de tablero/chip)
+const ISO_CAUSAS_RAIZ = [
+  'Abrasión continua con astilla/material', 'Abrasión continua con el material agitado',
+  'Abrasión continua con resinas/partículas',
+  'Abrasión continua del material húmedo a alta temperatura',
+  'Abrasión del material almacenado o humedad condensada',
+  'Abrasión por partículas a alta velocidad de aire',
+  'Abrasión por partículas o temperatura del aire por encima del límite del material filtrante',
+  'Aceite contaminado con partículas', 'Aceite contaminado con partículas abrasivas',
+  'Aceite contaminado o viscosidad incorrecta',
+  'Aceite degradado o control deficiente de temperatura',
+  'Acumulación de finos por falta de limpieza o humedad excesiva del material',
+  'Acumulación de finos por humedad',
+  'Acumulación de material por baja frecuencia de descarga o humedad',
+  'Acumulación de material/polvo adherido a las aspas o desgaste desigual',
+  'Acumulación de polvo metálico o desajuste de la distancia de sensado',
+  'Acumulación de polvo/finos por falta de limpieza',
+  'Acumulación de polvo/material en el impulsor',
+  'Aire atrapado en el sistema o desgaste interno avanzado',
+  'Alimentación irregular o exceso de finos/humedad que compacta el material dentro del cajón',
+  'Alta velocidad de partículas abrasivas sin recubrimiento antidesgaste',
+  'Arcos eléctricos repetitivos por maniobra frecuente bajo carga',
+  'Arranque brusco sin variador de velocidad, o sobrecarga por cuerpo extraño (piedra, metal)',
+  'Bombeo en seco (sin producto) o fluido abrasivo', 'Carga mecánica anormal en el motor asociado',
+  'Cavitación por filtro de succión obstruido o aceite con viscosidad incorrecta',
+  'Celdas de carga descalibradas o contaminadas con polvo',
+  'Ciclos de esfuerzo repetitivos sin inspección periódica',
+  'Ciclos de sobrecarga repetidos sin corrección de causa raíz',
+  'Ciclos de vibración repetitivos sin control periódico de torque',
+  'Ciclos térmicos bruscos o combustible con exceso de humedad/contaminantes',
+  'Ciclos térmicos repetitivos sin enfriamiento adecuado',
+  'Ciclos térmicos repetitivos y contacto directo con el tablero',
+  'Ciclos térmicos y de tensión repetitivos', 'Ciclos térmicos y falta de reapriete periódico',
+  'Combustión incompleta por mala relación aire-combustible',
+  'Condensación ácida por temperaturas de operación bajas',
+  'Contactos internos deteriorados u obsolescencia del relé', 'Contaminación con aceite o grasa',
+  'Contaminación de la ventosa con polvo/resina',
+  'Contaminación del aceite o barniz (varnish) por degradación térmica',
+  'Contaminación del fluido o corrosión',
+  'Contaminación por polvo/humedad o lubricación deficiente',
+  'Corriente de arranque excesiva sin protección adecuada',
+  'Corte continuo con material abrasivo (resina curada, arena)',
+  'Corte continuo de madera con corteza, arena o piedras incrustadas',
+  'Corte continuo del canto del tablero con resina endurecida',
+  'Cuerpo extraño en la línea de corte', 'Cuerpos extraños o material compactado por humedad',
+  'Desajuste de la velocidad de aire o desgaste de componentes internos',
+  'Desalineación de poleas o sobrecarga puntual', 'Desalineación de poleas o tensión incorrecta',
+  'Desalineación de rodillos o banda desgastada de forma desigual',
+  'Desalineación del acople motor-molino o cimentación floja',
+  'Desalineación del acople o desbalanceo del rotor',
+  'Desalineación del acople o lubricación deficiente',
+  'Desalineación eje-motor o falta de líquido de sellado', 'Desalineación entre ejes acoplados',
+  'Desalineación entre tramos del sinfín o soportes intermedios mal nivelados',
+  'Desalineación o lubricación insuficiente',
+  'Desalineación sostenida o cargas cíclicas por encima del diseño',
+  'Desalineación, vibración o lubricación inadecuada',
+  'Desbalanceo del disco por desgaste irregular o falla del sistema hidráulico de ajuste axial',
+  'Desbalanceo o fijación floja del eje portasierra', 'Desbalanceo o rodamientos desgastados',
+  'Desbalanceo por acumulación irregular de material', 'Desbalanceo por desgaste desigual',
+  'Desbalanceo por desgaste desigual de cuchillas o pérdida de contrapesos',
+  'Descalibración o desbalance de corriente entre fases', 'Desgaste acumulado de las crucetas',
+  'Desgaste acumulado sin ajuste de tensión periódico',
+  'Desgaste asimétrico de martillos o pérdida de contrapesos',
+  'Desgaste de bujes guía por falta de lubricación',
+  'Desgaste de caras del sello por presión de vapor excesiva o falta de agua de sellado',
+  'Desgaste de diafragmas o suciedad en el aire comprimido',
+  'Desgaste de dientes del piñón o desalineación',
+  'Desgaste de empaques o aire contaminado con humedad/partículas',
+  'Desgaste de empaques o desalineación de la compuerta',
+  'Desgaste de la placa magnética o distancia excesiva al material transportado',
+  'Desgaste de la resistencia de sellado o desajuste de presión',
+  'Desgaste de retenedores o exceso de presión interna',
+  'Desgaste de retenedores por presión sostenida', 'Desgaste de rodamientos de soporte',
+  'Desgaste de rodillos preprensadores o sistema hidráulico/neumático deficiente',
+  'Desgaste de sellos internos', 'Desgaste de sellos o desalineación del eje',
+  'Desgaste de sellos o partículas en el asiento',
+  'Desgaste de sellos o presión de trabajo excesiva',
+  'Desgaste de sellos o presión interna excesiva por respiradero obstruido',
+  'Desgaste de sellos por altas presiones cíclicas',
+  'Desgaste del actuador o falta de aire/lubricación',
+  'Desgaste del rotor/carcasa o fugas en sellos',
+  'Desgaste del sistema de válvulas de aire interno',
+  'Desgaste desigual de masas excéntricas o rodamientos del motovibrador',
+  'Desgaste interno por contaminación o cavitación', 'Desgaste o pérdida de pesos de ajuste',
+  'Desgaste por falta de lubricación o partículas abrasivas',
+  'Desgaste por fricción o falta de lubricación/agua de sellado',
+  'Desgaste/agrietamiento del material de la ventosa o fuga en el sistema de vacío',
+  'Disco deformado o pastillas con desgaste irregular', 'Empaques desgastados o mal ajustados',
+  'Envejecimiento del material o exposición a aceite/calor excesivo',
+  'Envejecimiento del material o sobreesfuerzo mecánico',
+  'Exposición a humedad/vapor sin recubrimiento de protección adecuado',
+  'Falla del sistema de lubricación/refrigeración de rodamientos o sello mecánico deteriorado',
+  'Falla en el sistema de calentamiento por aceite térmico (fuga o control deficiente)',
+  'Falta de cambio de aceite o filtro de aire obstruido',
+  'Falta de filtros de línea o mala calidad de la red eléctrica',
+  'Falta de limpieza de aire de succión de polvo o rodamientos deficientes',
+  'Falta de limpieza periódica', 'Falta de lubricación en rodamientos o desbalanceo',
+  'Falta de lubricación o aire contaminado',
+  'Falta de lubricación o contacto con material abrasivo',
+  'Falta de lubricación o desalineación del tambor',
+  'Falta de lubricación o partículas en el aire aspirado',
+  'Falta de lubricación o rodamientos sellados contaminados con polvo/humedad',
+  'Falta de lubricación por difícil acceso para mantenimiento preventivo',
+  'Falta de lubricación u holgura excesiva en rodamientos',
+  'Falta de mantenimiento o obstrucción por apelmazamiento',
+  'Falta de mantenimiento preventivo o desgaste de componentes de fricción',
+  'Falta de torque adecuado o ausencia de elementos de traba (arandelas de seguridad, Loctite)',
+  'Fatiga del material por ciclos de operación continuos',
+  'Fatiga del material por desbalanceo del sistema vibratorio',
+  'Fatiga por ciclos continuos o fluido incompatible con el material',
+  'Fatiga por sobrecarga o atasco de material',
+  'Fatiga por vibración continua o sobrecarga de material',
+  'Fatiga por vibración o desbalanceo prolongado',
+  'Filtro de aire obstruido o nivel de aceite bajo',
+  'Filtro de succión obstruido o nivel bajo de aceite', 'Fluido abrasivo o corrosivo',
+  'Frenado/presión continua sin enfriamiento adecuado',
+  'Frenados frecuentes o ajuste incorrecto de la pinza',
+  'Fricción con material abrasivo en cada ciclo de desvío',
+  'Fricción continua a alta presión con la banda o el material',
+  'Fricción continua con el colchón de partículas',
+  'Fricción continua con el colchón de partículas/fibra a alta presión y temperatura',
+  'Fricción continua con el material transportado', 'Fricción continua con el producto caliente',
+  'Fricción continua con material abrasivo',
+  'Fricción continua con material abrasivo (astilla, arena, corteza) sin recubrimiento antidesgaste',
+  'Fricción continua con material abrasivo o tensión inadecuada',
+  'Fricción continua o desalineación de rodillos', 'Fricción continua o falta de lubricación',
+  'Fricción continua sin lubricación adecuada',
+  'Fugas de aire por fisuras o mal sellado en la válvula rotativa de descarga',
+  'Fugas en cilindros o desgaste de sellos por alta presión',
+  'Golpe mecánico por mal posicionamiento o vibración excesiva',
+  'Golpes/impactos repetitivos durante la operación',
+  'Guías de tablero desgastadas o desajustadas',
+  'Holgura excesiva por desgaste de rodamientos o engranajes de sincronización',
+  'Holgura por desgaste del elemento de acople',
+  'Humedad excesiva de la astilla o falta de limpieza periódica',
+  'Humedad, contaminación o envejecimiento del aislamiento',
+  'Impacto por cuerpo extraño metálico en la madera', 'Lubricación deficiente o contaminación',
+  'Lubricación deficiente o contaminación por polvo de madera en los sellos',
+  'Lubricación deficiente o material abrasivo',
+  'Lubricación deficiente u holgura excesiva por desgaste de bujes',
+  'Lubricación inadecuada o contaminación del aceite',
+  'Lubricación inadecuada para el régimen de giro',
+  'Lubricación insuficiente o ángulo de trabajo excesivo',
+  'Lubricación insuficiente o desalineación de la banda',
+  'Lubricación insuficiente o exceso de carga por alimentación no regulada',
+  'Lubricación insuficiente o material abrasivo entre los eslabones',
+  'Lubricación insuficiente o tensión mal ajustada', 'Marcha en seco prolongada',
+  'Material abrasivo (arena, corteza, piedras) sin sistema de separación previo',
+  'Material abrasivo o exceso de finos/arena en la astilla',
+  'Material abrasivo pasando entre los álabes y la carcasa con holgura excesiva',
+  'Material atrapado entre banda y tambor, o empalme (vulcanizado) deficiente',
+  'Material con contaminantes duros (arena, corteza) o mal ajuste de la brecha entre discos',
+  'Material contaminado con elementos duros no removidos por separadores previos',
+  'Material húmedo o con alto contenido de finos que se compacta',
+  'Nivel bajo de aceite, radiador/enfriador sucio o exceso de presión sostenida',
+  'NPSH insuficiente por succión obstruida o nivel bajo de fluido',
+  'Obstrucción de la succión o filtro sucio', 'Paso continuo de material abrasivo',
+  'Presión desigual a lo largo del rodillo',
+  'Presión diferencial excesiva por obstrucción en la línea de descarga',
+  'Presión excesiva o fricción continua con la banda de prensa',
+  'Puntos calientes (hot spots) por flujo insuficiente o craqueo por sobrecalentamiento',
+  'Purgas automáticas defectuosas o falta de secador de aire',
+  'Radiador sucio o ventilación insuficiente en sala de compresores',
+  'Raspadores (scrapers) desgastados o mal ajustados',
+  'Resina curada por exceso de tiempo de residencia o temperatura',
+  'Rodillos desnivelados o acumulación de material en un solo lado de la estructura',
+  'Rodillos guía desajustados',
+  'Sellos de vástago deteriorados o falta de cambio periódico de filtros',
+  'Sistema de limpieza (pulse jet) deficiente o polvo con alta humedad',
+  'Sistema de limpieza/rascador desgastado o mal ajustado',
+  'Sobrealimentación o pieza de gran tamaño no apta para el equipo',
+  'Sobrecalentamiento localizado o soportes desnivelados',
+  'Sobrecalentamiento por ciclos excesivos o tensión incorrecta',
+  'Sobrecalentamiento por deslizamiento continuo o ajuste incorrecto',
+  'Sobrecalentamiento por frenado continuo o pastillas desgastadas al límite',
+  'Sobrecalentamiento por ventilación/filtros obstruidos',
+  'Sobrecarga cíclica o desalineación no corregida',
+  'Sobrecarga o fatiga por uso prolongado sin reemplazo',
+  'Sobrecarga o golpe por atasco de material en la bota (pie) del elevador',
+  'Sobrecarga o lubricación deficiente', 'Sobrecarga o superficie de rodadura irregular',
+  'Sobrecarga por atasco del sistema arrastrado', 'Sobrecarga por atasco o cuerpo extraño',
+  'Sobrecarga puntual o humedad ingresando a la celda',
+  'Sobrecarga puntual por atasco del equipo accionado',
+  'Sobrecarga sostenida o desalineación angular excesiva',
+  'Sobrecarga sostenida o desalineación con el equipo accionado',
+  'Sobrecarga sostenida o material con espesor no uniforme',
+  'Sobrecarga sostenida, ventilación obstruida o desbalance de fases',
+  'Sobrecarga térmica o lubricación deficiente', 'Sobretensión o ciclos de conexión excesivos',
+  'Soportes desnivelados o desgaste de bujes de fijación',
+  'Tensión inadecuada o desalineación de poleas/ruedas dentadas',
+  'Tensión inadecuada o sobrecalentamiento localizado',
+  'Tensión insuficiente de la banda o superficie del tambor desgastada/engrasada',
+  'Tensión insuficiente o poleas desgastadas',
+  'Transporte de partículas abrasivas a alta velocidad', 'Uso continuo sin lubricación adecuada',
+  'Uso prolongado sin reemplazo o presión excesiva de contacto',
+  'Válvula de control defectuosa o presión de aire insuficiente',
+  'Válvulas de bola desgastadas u obstruidas', 'Vibración continua o ingreso de humedad',
+  'Vibración continua sin inspección periódica o sobrecarga de material',
+  'Vibración excesiva o desgaste por fricción con estructuras cercanas',
+  'Vibración por desbalanceo del rodillo',
+  'Vibración sostenida por desbalanceo no corregido a tiempo',
+  'Vibración sostenida por desbalanceo o lubricación inadecuada',
+  'Zuncho de mala calidad o guías desgastadas', 'Otra / no clasificada'];
+
+// URL del Web App (Google Apps Script) de la planta. Queda fija aquí para que
+// nadie tenga que configurarla manualmente: todos los que abran esta app
+// quedan conectados automáticamente a la misma Google Sheet.
+// Si algún día cambian de hoja/implementación, solo hay que actualizar este valor
+// y volver a publicar el index.html.
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbw6yxoBNi8WUYnjaQ2K8ytyL7EWr6pideIDuZDqRi4yXyMd7j1KmkAZWV2RZUBrAspO/exec';
 
 let state = {
-  apiUrl: localStorage.getItem('acr_api_url') || '',
+  apiUrl: localStorage.getItem('acr_api_url') || DEFAULT_API_URL,
   currentView: 'dashboard',
   wizardStep: 1,
   acr: null,        // registro ACR en edición
@@ -685,7 +1034,7 @@ function emptyAcr(){
     ocurrencias_mes:'', aplica_acr:'si', justificacion_no_acr:'',
     fecha_limite_convocatoria:'', plazo_dias:'',
     que_paso:'', donde:'', cuando:'', cuanto:'', quien_detecto:'',
-    iso_clase_equipo:'', iso_modo_falla:'', iso_mecanismo_falla:'',
+    iso_clase_equipo:'', iso_modo_falla:'', iso_mecanismo_falla:'', iso_causa_raiz:'',
     equipo_analisis:'',
     causa_raiz_fisica:'', causa_raiz_humana:'', causa_raiz_latente:'',
     mtbf_antes:'', mtbf_despues:'', disponibilidad_antes:'', disponibilidad_despues:'',
@@ -753,6 +1102,7 @@ function switchView(view){
   if(view==='dashboard') loadDashboard();
   if(view==='listado') loadListado();
   if(view==='acciones') loadAccionesConsolidado();
+  if(view==='resultados') loadResultados();
 }
 
 document.getElementById('btnConfig').addEventListener('click', ()=>{
@@ -940,6 +1290,176 @@ function renderTrend(tendencia){
 }
 
 /* ==========================================================================
+   RESULTADOS / RESUMEN EJECUTIVO
+   ========================================================================== */
+async function loadResultados(){
+  if(!state.apiUrl){
+    document.getElementById('resultadosKpis').innerHTML = `<div class="card" style="grid-column:1/-1;">
+      Configura la URL de tu servidor (Google Apps Script) con el botón <b>⚙ Servidor</b> arriba para empezar.</div>`;
+    return;
+  }
+  try{
+    const dash = await apiGet('dashboard');
+    state.dashboard = dash;
+    renderResultadosKpis(dash);
+    renderCicloChart(dash.cicloPorCriticidad);
+    renderRepeticionesChart(dash.repeticionesTendencia);
+    renderCausaRaizChart(dash.causaRaizDistribucion);
+  }catch(e){ console.error(e); }
+}
+document.getElementById('btnRefreshResultados').addEventListener('click', loadResultados);
+
+function renderResultadosKpis(d){
+  const ciclo = d.cicloPorCriticidad || [];
+  const conDatos = ciclo.filter(c=>c.promedioDias!==null);
+  const cumplen = conDatos.filter(c=>c.promedioDias<=c.objetivoDias).length;
+  const kpi1Status = conDatos.length===0 ? '' : (cumplen===conDatos.length ? 'good' : cumplen===0 ? 'critical' : 'warning');
+  const kpi1Value = conDatos.length ? `${cumplen} / ${conDatos.length}` : '—';
+  const kpi1Sub = conDatos.length ? 'Criticidades con ciclo promedio dentro del plazo exigido' : 'Aún no hay ACR cerrados para comparar contra el plazo.';
+
+  const rep = d.repeticionesTendencia || [];
+  const last = rep[rep.length-1], prev = rep[rep.length-2];
+  let kpi2Status = '', kpi2Sub = 'Sin mes anterior para comparar.';
+  if(last && prev){
+    if(last.repeticiones < prev.repeticiones){ kpi2Status='good'; kpi2Sub = `↓ ${prev.repeticiones-last.repeticiones} vs. mes anterior`; }
+    else if(last.repeticiones > prev.repeticiones){ kpi2Status='critical'; kpi2Sub = `↑ ${last.repeticiones-prev.repeticiones} vs. mes anterior`; }
+    else { kpi2Status='warning'; kpi2Sub = 'Igual que el mes anterior'; }
+  }
+  const kpi2Value = last ? fmtNum(last.repeticiones) : '—';
+
+  const cr = d.causaRaizDistribucion || {fisica:0,humana:0,latente:0,total:0};
+  const pctLatente = cr.total ? Math.round(cr.latente/cr.total*1000)/10 : 0;
+  const kpi3Status = !cr.total ? '' : (pctLatente>=40?'good': pctLatente>=15?'warning':'critical');
+  const kpi3Value = cr.total ? pctLatente+'%' : '—';
+  const kpi3Sub = cr.total ? `${cr.latente} de ${cr.total} ACR documentan causa latente/sistémica` : 'Sin ACR registrados.';
+
+  const statDeltaClass = s => s==='good' ? 'good' : (s==='critical' ? 'bad' : '');
+  const tiles = [
+    {label:'Ciclo detección → cierre dentro del plazo por criticidad', value:kpi1Value, sub:kpi1Sub, status:kpi1Status},
+    {label:'Fallas repetitivas — mes actual', value:kpi2Value, sub:kpi2Sub, status:kpi2Status},
+    {label:'ACR con causa latente / sistémica documentada', value:kpi3Value, sub:kpi3Sub, status:kpi3Status},
+  ];
+  document.getElementById('resultadosKpis').innerHTML = tiles.map(t=>`
+    <div class="stat-tile${t.status?' status-'+t.status:''}">
+      <div class="stat-label">${t.label}</div>
+      <div class="stat-value">${t.value}</div>
+      ${t.sub?`<div class="stat-delta ${statDeltaClass(t.status)}">${esc(t.sub)}</div>`:''}
+    </div>`).join('');
+}
+
+function renderCicloChart(ciclo){
+  const el = document.getElementById('cicloChart');
+  if(!ciclo || ciclo.length===0){ el.innerHTML = '<p class="muted">Sin datos suficientes todavía.</p>'; return; }
+  const maxV = Math.max(...ciclo.map(c=>Math.max(c.promedioDias||0, c.objetivoDias)), 1);
+  const w=560,h=280,padL=36,padR=10,padT=10,padB=64;
+  const innerW=w-padL-padR, innerH=h-padT-padB;
+  const groupW = innerW/ciclo.length;
+  const bw = Math.min(30, groupW*0.30);
+  const gap = 6;
+  const xGroup = i => padL + groupW*i + groupW/2;
+  const yMax = Math.ceil(maxV*1.2) || 1;
+  const y = v => padT + innerH - (v/yMax)*innerH;
+  const c1 = resolveVar('var(--series-1)'), c2 = resolveVar('var(--series-2)');
+  const grid = resolveVar('var(--grid)'), muted = resolveVar('var(--text-muted)');
+  let bars='', labels='', hits='', gridLines='';
+  const steps = 4;
+  for(let s=0;s<=steps;s++){
+    const val = Math.round(yMax/steps*s);
+    gridLines += `<line x1="${padL}" x2="${w-padR}" y1="${y(val)}" y2="${y(val)}" stroke="${grid}" stroke-width="1"></line>
+      <text x="${padL-6}" y="${y(val)+3}" text-anchor="end" font-size="10" fill="${muted}">${val}</text>`;
+  }
+  ciclo.forEach((c,i)=>{
+    const cx = xGroup(i);
+    const realV = c.promedioDias!==null ? c.promedioDias : 0;
+    const bx1 = cx - gap/2 - bw, bx2 = cx + gap/2;
+    const by1 = y(realV), bh1 = innerH-(by1-padT);
+    const by2 = y(c.objetivoDias), bh2 = innerH-(by2-padT);
+    bars += `<rect class="bar-mark" x="${bx1}" y="${by1}" width="${bw}" height="${bh1}" rx="3" fill="${c1}"></rect>`;
+    if(c.promedioDias!==null){
+      bars += `<text x="${bx1+bw/2}" y="${by1-6}" text-anchor="middle" font-size="10.5" fill="var(--text-primary)">${c.promedioDias}</text>`;
+    }
+    bars += `<rect class="bar-mark" x="${bx2}" y="${by2}" width="${bw}" height="${bh2}" rx="3" fill="${c2}"></rect>
+      <text x="${bx2+bw/2}" y="${by2-6}" text-anchor="middle" font-size="10.5" fill="var(--text-primary)">${c.objetivoDias}</text>`;
+    labels += `<text x="${cx}" y="${h-padB+18}" text-anchor="middle" font-size="10.5" fill="${muted}">Criticidad ${c.criticidad}</text>
+      <text x="${cx}" y="${h-padB+32}" text-anchor="middle" font-size="9.5" fill="${muted}">objetivo ${c.objetivoDias} d</text>`;
+    const tip = c.promedioDias!==null
+      ? `<b>Criticidad ${c.criticidad}</b><br>Real: ${c.promedioDias} día(s) (prom. de ${c.n} ACR cerrado(s))<br>Objetivo: ${c.objetivoDias} día(s)<br>${c.promedioDias<=c.objetivoDias?'✔ Dentro del plazo':'✘ Fuera del plazo'}`
+      : `<b>Criticidad ${c.criticidad}</b><br>Sin ACR cerrados todavía<br>Objetivo: ${c.objetivoDias} día(s)`;
+    hits += `<rect class="bar-hit" x="${bx1-2}" y="${padT}" width="${(bx2+bw)-(bx1-2)+2}" height="${innerH}"
+      onmousemove="showTip(event,'${tip.replace(/'/g,"\\'")}')" onmouseleave="hideTip()"></rect>`;
+  });
+  el.innerHTML = `
+    <div class="chart-legend">
+      <div class="legend-item"><span class="legend-swatch" style="background:${c1}"></span>Real (promedio días)</div>
+      <div class="legend-item"><span class="legend-swatch" style="background:${c2}"></span>Objetivo (plazo por criticidad)</div>
+    </div>
+    <svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto;">${gridLines}${bars}${labels}${hits}</svg>`;
+}
+
+function renderRepeticionesChart(rep){
+  const el = document.getElementById('repeticionesChart');
+  if(!rep || rep.length===0){ el.innerHTML = '<p class="muted">Sin datos suficientes todavía.</p>'; return; }
+  const data = rep.slice(-9);
+  const maxV = Math.max(...data.map(d=>d.repeticiones), 1);
+  const w=560,h=260,padL=32,padR=10,padT=10,padB=40;
+  const innerW=w-padL-padR, innerH=h-padT-padB;
+  const bw = Math.min(36, innerW/data.length*0.55);
+  const x = i => padL + (innerW/data.length)*i + (innerW/data.length - bw)/2;
+  const yMax = Math.ceil(maxV*1.2) || 1;
+  const y = v => padT + innerH - (v/yMax)*innerH;
+  const c1 = resolveVar('var(--series-8)'), grid = resolveVar('var(--grid)'), muted = resolveVar('var(--text-muted)');
+  let bars='', labels='', hits='', gridLines='';
+  const steps = 4;
+  for(let s=0;s<=steps;s++){
+    const val = Math.round(yMax/steps*s);
+    gridLines += `<line x1="${padL}" x2="${w-padR}" y1="${y(val)}" y2="${y(val)}" stroke="${grid}" stroke-width="1"></line>
+      <text x="${padL-6}" y="${y(val)+3}" text-anchor="end" font-size="10" fill="${muted}">${val}</text>`;
+  }
+  data.forEach((d,i)=>{
+    const bx=x(i), by=y(d.repeticiones), bh=innerH-(by-padT);
+    bars += `<rect class="bar-mark" x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="4" fill="${c1}"></rect>
+      <text x="${bx+bw/2}" y="${by-6}" text-anchor="middle" font-size="10.5" fill="var(--text-primary)">${d.repeticiones}</text>`;
+    labels += `<text x="${bx+bw/2}" y="${h-padB+16}" text-anchor="middle" font-size="10.5" fill="${muted}">${d.mes.slice(2)}</text>`;
+    hits += `<rect class="bar-hit" x="${bx-2}" y="${padT}" width="${bw+4}" height="${innerH}"
+      onmousemove="showTip(event,'<b>${d.mes}</b><br>${d.repeticiones} ocurrencia(s) repetida(s) del mismo equipo')" onmouseleave="hideTip()"></rect>`;
+  });
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto;">${gridLines}${bars}${labels}${hits}</svg>`;
+}
+
+function renderCausaRaizChart(dist){
+  const el = document.getElementById('causaRaizChart');
+  if(!dist || !dist.total){ el.innerHTML = '<p class="muted">Sin datos suficientes todavía.</p>'; return; }
+  const cats = [
+    {key:'fisica', label:'Física', color:'var(--series-1)'},
+    {key:'humana', label:'Humana', color:'var(--series-4)'},
+    {key:'latente', label:'Latente / sistémica', color:'var(--series-3)'},
+  ];
+  const data = cats.map(c=>({...c, count:dist[c.key]||0, pct: Math.round((dist[c.key]||0)/dist.total*1000)/10}));
+  const w=560,h=260,padL=36,padR=10,padT=26,padB=48;
+  const innerW=w-padL-padR, innerH=h-padT-padB;
+  const bw = Math.min(70, innerW/data.length*0.45);
+  const x = i => padL + (innerW/data.length)*i + (innerW/data.length - bw)/2;
+  const yMax = 100;
+  const y = v => padT + innerH - (v/yMax)*innerH;
+  const grid = resolveVar('var(--grid)'), muted = resolveVar('var(--text-muted)');
+  let bars='', labels='', hits='', gridLines='';
+  [0,25,50,75,100].forEach(g=>{
+    gridLines += `<line x1="${padL}" x2="${w-padR}" y1="${y(g)}" y2="${y(g)}" stroke="${grid}" stroke-width="1"></line>
+      <text x="${padL-6}" y="${y(g)+3}" text-anchor="end" font-size="10" fill="${muted}">${g}%</text>`;
+  });
+  data.forEach((d,i)=>{
+    const col = resolveVar(d.color);
+    const bx=x(i), by=y(d.pct), bh=innerH-(by-padT);
+    bars += `<rect class="bar-mark" x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="4" fill="${col}"></rect>
+      <text x="${bx+bw/2}" y="${by-6}" text-anchor="middle" font-size="10.5" fill="var(--text-primary)">${d.pct}%</text>`;
+    labels += `<text x="${bx+bw/2}" y="${h-padB+18}" text-anchor="middle" font-size="10.5" fill="${muted}">${d.label}</text>`;
+    hits += `<rect class="bar-hit" x="${bx-2}" y="${padT}" width="${bw+4}" height="${innerH}"
+      onmousemove="showTip(event,'<b>Causa ${esc(d.label)}</b><br>${d.count} de ${dist.total} ACR (${d.pct}%)')" onmouseleave="hideTip()"></rect>`;
+  });
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto;">${gridLines}${bars}${labels}${hits}</svg>`;
+}
+
+/* ==========================================================================
    LISTADO
    ========================================================================== */
 async function loadListado(){
@@ -1098,8 +1618,9 @@ function fillWizardFromState(){
   renderCheckboxGroup('fuenteInfoBox','fuente_', FUENTES_INFO, a.fuente_informacion);
   renderCheckboxGroup('metodologiaBox','meto_', METODOLOGIAS, a.metodologia);
   populateSelect('f_iso_clase', ISO_CLASES_EQUIPO, a.iso_clase_equipo);
-  populateSelect('f_iso_modo', ISO_MODOS_FALLA, a.iso_modo_falla);
+  populateSelect('f_iso_modo', ISO_CAUSAS_FALLA, a.iso_modo_falla);
   populateSelect('f_iso_mecanismo', ISO_MECANISMOS_FALLA, a.iso_mecanismo_falla);
+  populateSelect('f_iso_causa_raiz', ISO_CAUSAS_RAIZ, a.iso_causa_raiz);
   renderFishbone();
   renderIdeas();
   renderPorques();
@@ -1323,6 +1844,7 @@ function readStepIntoState(step){
     a.que_paso=val('f_que_paso'); a.donde=val('f_donde'); a.cuando=val('f_cuando');
     a.cuanto=val('f_cuanto'); a.quien_detecto=val('f_quien_detecto');
     a.iso_clase_equipo=val('f_iso_clase'); a.iso_modo_falla=val('f_iso_modo'); a.iso_mecanismo_falla=val('f_iso_mecanismo');
+    a.iso_causa_raiz=val('f_iso_causa_raiz');
   }
   if(step===6){
     a.causa_raiz_fisica=val('f_causa_fisica'); a.causa_raiz_humana=val('f_causa_humana'); a.causa_raiz_latente=val('f_causa_latente');
@@ -1397,7 +1919,7 @@ function renderPrintArea(){
     </section>
     <section><b>Descripción de la no conformidad / falla:</b><br>
       Qué: ${esc(a.que_paso)}<br>Dónde: ${esc(a.donde)} — Cuándo: ${esc(a.cuando)} — Cuánto: ${esc(a.cuanto)} — Quién detectó: ${esc(a.quien_detecto)}<br>
-      <b>Clasificación ISO 14224:</b> Clase de equipo: ${esc(a.iso_clase_equipo)||'—'} · Modo de falla: ${esc(a.iso_modo_falla)||'—'} · Mecanismo de falla: ${esc(a.iso_mecanismo_falla)||'—'}
+      <b>Clasificación ISO 14224:</b> Clase de equipo: ${esc(a.iso_clase_equipo)||'—'} · Causa de falla: ${esc(a.iso_modo_falla)||'—'} · Mecanismo de falla: ${esc(a.iso_mecanismo_falla)||'—'} · Causa raíz: ${esc(a.iso_causa_raiz)||'—'}
     </section>
     <section><b>Equipo de análisis:</b><br>${esc(a.equipo_analisis).replace(/\n/g,'<br>')}</section>
     ${seccionIshikawa}${seccionIdeas}${seccionPorques}${seccionArbol}
