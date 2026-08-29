@@ -199,11 +199,39 @@
     .no-print{display:none !important;}
   }
   #printArea{display:none;}
-  #printArea.show{display:block; background:#fff; color:#000; padding:24px;}
+  #printArea.show{display:block; background:#fff; color:#000; padding:24px; border-top:6px solid var(--series-1);}
   #printArea h2{font-size:16px; border-bottom:2px solid #000; padding-bottom:6px;}
-  #printArea section{margin-bottom:14px;}
+  #printArea section{margin-bottom:14px; border-left:3px solid #eee; padding-left:12px;}
+  #printArea section > b:first-child{display:block; margin-bottom:4px;}
   #printArea table{border:1px solid #000;}
   #printArea td, #printArea th{border:1px solid #999;}
+  /* Acentos de color por sección, coherentes con la paleta de series del tablero */
+  #printArea section.pa-desc{border-left-color:var(--series-1);}
+  #printArea section.pa-desc > b:first-child{color:var(--series-1);}
+  #printArea section.pa-equipo{border-left-color:var(--series-7);}
+  #printArea section.pa-equipo > b:first-child{color:var(--series-7);}
+  #printArea section.pa-arbol{border-left-color:var(--series-2);}
+  #printArea section.pa-arbol > b:first-child{color:var(--series-2);}
+  #printArea section.pa-causaraiz{border-left-color:var(--series-3);}
+  #printArea section.pa-causaraiz > b:first-child{color:var(--series-3);}
+  #printArea section.pa-plan{border-left-color:var(--series-4);}
+  #printArea section.pa-plan > b:first-child{color:var(--series-4);}
+  #printArea section.pa-seg{border-left-color:var(--series-5);}
+  #printArea section.pa-seg > b:first-child{color:var(--series-5);}
+  #printArea section.pa-cierre{border-left-color:var(--good);}
+  #printArea section.pa-cierre > b:first-child{color:var(--success-text);}
+  /* Causas raíz por tipo: Física/Humana/Latente, mismo código de color que el Árbol de Causa Raíz y el Tablero */
+  #printArea .pa-cr-fisica{color:var(--series-1); font-weight:700;}
+  #printArea .pa-cr-humana{color:var(--series-4); font-weight:700;}
+  #printArea .pa-cr-latente{color:var(--series-3); font-weight:700;}
+  /* Pastillas de Tipo y Estado en el Plan de acción */
+  #printArea .pa-pill{display:inline-block; font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:99px;}
+  #printArea .pa-pill-correctiva{background:color-mix(in srgb, var(--critical) 16%, transparent); color:var(--critical);}
+  #printArea .pa-pill-preventiva{background:color-mix(in srgb, var(--series-1) 16%, transparent); color:var(--series-1);}
+  #printArea .pa-pill-mejora{background:color-mix(in srgb, var(--series-3) 16%, transparent); color:var(--series-3);}
+  #printArea .pa-pill-cerrada{background:color-mix(in srgb, var(--good) 16%, transparent); color:var(--success-text);}
+  #printArea .pa-pill-abierta{background:color-mix(in srgb, var(--warning) 22%, transparent); color:#8a5a00;}
+  #printArea .pa-pill-proceso{background:var(--surface-2); color:var(--text-secondary);}
 </style>
 </head>
 <body>
@@ -212,12 +240,13 @@
   <div class="brand"><img id="brandLogo" alt="Primadera" style="width:30px; height:30px; border-radius:50%; display:none;"> Primadera</div>
   <nav class="tabs">
     <button data-view="dashboard" class="active">Tablero</button>
-    <button data-view="wizard">ACR nuevo / editar</button>
+    <button data-view="wizard" id="tabAcrActual">ACR actual</button>
     <button data-view="listado">Listado de ACR</button>
     <button data-view="acciones">Plan de acción</button>
     <button data-view="ayuda">Política ACR</button>
   </nav>
   <div class="topbar-right">
+    <button class="btn btn-primary btn-sm" id="btnNewAcrTopbar">+ Nuevo ACR</button>
     <span class="conn-dot" id="connDot"></span>
     <span class="conn-label" id="connLabel">sin conectar</span>
     <button class="btn-icon" id="btnConfig">⚙ Servidor</button>
@@ -1605,6 +1634,7 @@ async function loadDashboard(){
 }
 document.getElementById('btnRefreshDash').addEventListener('click', loadDashboard);
 document.getElementById('btnNewAcrFromDash').addEventListener('click', ()=>{ startNewAcr(); switchView('wizard'); });
+document.getElementById('btnNewAcrTopbar').addEventListener('click', ()=>{ startNewAcr(); switchView('wizard'); });
 
 function renderConfigNeeded(){
   document.getElementById('kpiTiles').innerHTML = `<div class="card" style="grid-column:1/-1;">
@@ -1668,6 +1698,33 @@ function showTip(evt, html){
 function hideTip(){ tooltipEl.style.opacity = 0; }
 
 /* ---- Gráfico genérico de barras (sin acumulado), reutilizado por varios tableros ---- */
+/* Envuelve una etiqueta larga en varias líneas cortas (en vez de cortarla con "…"), para los
+   ejes de las gráficas genéricas. El texto completo siempre queda disponible en el tooltip. */
+function wrapChartLabel(text, maxChars, maxLines){
+  const words = String(text).split(' ');
+  const lines = [];
+  let cur = '';
+  words.forEach(w=>{
+    const test = cur ? cur+' '+w : w;
+    if(test.length <= maxChars){ cur = test; return; }
+    if(cur) lines.push(cur);
+    cur = w;
+    while(cur.length > maxChars){
+      lines.push(cur.slice(0, maxChars-1)+'-');
+      cur = cur.slice(maxChars-1);
+    }
+  });
+  if(cur) lines.push(cur);
+  if(lines.length > maxLines){
+    lines.length = maxLines;
+    lines[maxLines-1] = lines[maxLines-1].replace(/-$/,'').slice(0, maxChars-1) + '…';
+  }
+  return lines;
+}
+function chartLabelTspans(label, x, yStart, lineHeight, maxChars, maxLines){
+  return wrapChartLabel(label, maxChars, maxLines)
+    .map((ln,li)=>`<tspan x="${x}" y="${yStart+li*lineHeight}">${esc(ln)}</tspan>`).join('');
+}
 function renderGenericBarChart(elId, data, opts){
   const el = document.getElementById(elId);
   if(!data || data.length===0){ el.innerHTML = '<p class="muted">Sin datos suficientes todavía.</p>'; return; }
@@ -1692,8 +1749,7 @@ function renderGenericBarChart(elId, data, opts){
     const label = opts.labelKey(d);
     const bx=x(i), by=y(v), bh=innerH-(by-padT);
     bars += `<rect class="bar-mark" x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="4" fill="${c1}"></rect>`;
-    const shortLabel = label.length>13 ? label.slice(0,12)+'…' : label;
-    labels += `<text x="${bx+bw/2}" y="${h-padB+14}" text-anchor="middle" font-size="10" fill="${muted}" transform="rotate(28 ${bx+bw/2} ${h-padB+14})" style="text-anchor:start;">${esc(shortLabel)}</text>`;
+    labels += `<text text-anchor="middle" font-size="10" fill="${muted}">${chartLabelTspans(label, bx+bw/2, h-padB+14, 11, 14, 3)}</text>`;
     const tipVal = opts.fmtTip ? opts.fmtTip(v) : fmtNum(v);
     hits += `<rect class="bar-hit" x="${bx-2}" y="${padT}" width="${bw+4}" height="${innerH}"
       onmousemove="showTip(event,'<b>${esc(label)}</b><br>${tipVal}')" onmouseleave="hideTip()"></rect>`;
@@ -1731,8 +1787,7 @@ function renderGenericParetoChart(elId, data, opts){
   rows.forEach((d,i)=>{
     const bx=x(i), by=y(d.pct), bh=innerH-(by-padT);
     bars += `<rect class="bar-mark" x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="4" fill="${c1}"></rect>`;
-    const shortLabel = d.label.length>13 ? d.label.slice(0,12)+'…' : d.label;
-    labels += `<text x="${bx+bw/2}" y="${h-padB+14}" text-anchor="middle" font-size="10" fill="${muted}" transform="rotate(28 ${bx+bw/2} ${h-padB+14})" style="text-anchor:start;">${esc(shortLabel)}</text>`;
+    labels += `<text text-anchor="middle" font-size="10" fill="${muted}">${chartLabelTspans(d.label, bx+bw/2, h-padB+14, 11, 14, 3)}</text>`;
     hits += `<rect class="bar-hit" x="${bx-2}" y="${padT}" width="${bw+4}" height="${innerH}"
       onmousemove="showTip(event,'<b>${esc(d.label)}</b><br>${fmtNum(d.v)} (${d.pct.toFixed(1)}% del total)<br>Acumulado: ${d.cum.toFixed(1)}%')" onmouseleave="hideTip()"></rect>`;
   });
@@ -2114,7 +2169,7 @@ document.getElementById('metodologiaBox').addEventListener('change', ()=>{
 });
 
 /* ---- Paso 1: criterios ---- */
-['f_ocurrencias_mes','f_costo','f_horas','f_criticidad'].forEach(id=>{
+['f_ocurrencias_mes','f_costo','f_horas','f_criticidad','f_fecha_deteccion'].forEach(id=>{
   document.addEventListener('input', e=>{ if(e.target.id===id) evaluateCriteria(); });
   document.addEventListener('change', e=>{ if(e.target.id===id) evaluateCriteria(); });
 });
@@ -2456,9 +2511,19 @@ function readStepIntoState(step){
   }
 }
 
-/* ---- Guardar ---- */
+/* ---- Guardar ----
+   state._saving evita que un doble clic (o clic en "Guardar" y casi al mismo tiempo en "Siguiente"
+   estando en el paso 9, que también guarda) dispare dos guardados en paralelo: como el id del ACR
+   solo se conoce al responder el servidor, dos solicitudes simultáneas viajarían ambas sin id y el
+   backend crearía dos ACR nuevos en vez de uno. Mientras se guarda, los botones quedan deshabilitados. */
 document.getElementById('btnSaveAcr').addEventListener('click', saveAcr);
 async function saveAcr(){
+  if(state._saving) return;
+  state._saving = true;
+  const btnSave = document.getElementById('btnSaveAcr'), btnNext = document.getElementById('btnNextStep');
+  const prevSaveLabel = btnSave.textContent;
+  btnSave.disabled = true; btnSave.textContent = 'Guardando…';
+  btnNext.disabled = true;
   readStepIntoState(state.wizardStep);
   try{
     const arbolCausaRaiz = [
@@ -2472,6 +2537,11 @@ async function saveAcr(){
     alert('ACR guardado correctamente.');
     loadDashboard();
   }catch(e){ alert('No se pudo guardar: '+e.message); }
+  finally{
+    state._saving = false;
+    btnSave.disabled = false; btnSave.textContent = prevSaveLabel;
+    btnNext.disabled = false;
+  }
 }
 
 /* ==========================================================================
@@ -2505,24 +2575,26 @@ function renderPrintArea(){
       : '';
     return `<div style="margin-bottom:6px;"><b>${esc(h.texto)}</b> — ${esc(h.estado||'Sin evaluar')}${causasHtmlArbol}</div>`;
   }).join('') || '—';
-  const accionesHtml = state.acciones.map(x=>`<tr><td>${esc(x.tipo)}</td><td>${esc(x.accion)}</td><td>${x.fecha_programada||''}</td><td>${x.fecha_cierre||''}</td><td>${esc(x.responsable)}</td><td>${esc(x.indicador)}</td><td>${esc(x.estado)}</td></tr>`).join('');
+  const pillTipo = {'Correctiva':'pa-pill-correctiva','Preventiva':'pa-pill-preventiva','Mejora':'pa-pill-mejora'};
+  const pillEstadoAccion = {'Cerrada':'pa-pill-cerrada','Abierta':'pa-pill-abierta','En proceso':'pa-pill-proceso'};
+  const accionesHtml = state.acciones.map(x=>`<tr><td><span class="pa-pill ${pillTipo[x.tipo]||'pa-pill-proceso'}">${esc(x.tipo)}</span></td><td>${esc(x.accion)}</td><td>${x.fecha_programada||''}</td><td>${x.fecha_cierre||''}</td><td>${esc(x.responsable)}</td><td>${esc(x.indicador)}</td><td><span class="pa-pill ${pillEstadoAccion[x.estado]||'pa-pill-proceso'}">${esc(x.estado)}</span></td></tr>`).join('');
   const seguimientoHtml = state.seguimiento.map(s=>`<tr><td>${s.fecha||''}</td><td>${esc(s.comentario)}</td><td>${esc(s.responsable)}</td></tr>`).join('');
 
   // Nota: solo se incluye la sección de la herramienta marcada en "Metodología utilizada" (paso 2).
-  const seccionIshikawa = usaIshikawa ? `<section><b>Diagrama espina de pescado (Ishikawa):</b><br>${causasHtml||'—'}</section>` : '';
-  const seccionIdeas = usaIdeas ? `<section><b>Lluvia de ideas:</b><br>${ideasHtml||'—'}</section>` : '';
-  const seccionPorques = usaPorques ? `<section><b>5 Porqués:</b><table>${porquesHtml||'<tr><td colspan="2">—</td></tr>'}</table></section>` : '';
-  const seccionArbol = usaArbol ? `<section><b>Árbol de Causa Raíz:</b><br>
+  const seccionIshikawa = usaIshikawa ? `<section class="pa-arbol"><b>Diagrama espina de pescado (Ishikawa):</b><br>${causasHtml||'—'}</section>` : '';
+  const seccionIdeas = usaIdeas ? `<section class="pa-arbol"><b>Lluvia de ideas:</b><br>${ideasHtml||'—'}</section>` : '';
+  const seccionPorques = usaPorques ? `<section class="pa-arbol"><b>5 Porqués:</b><table>${porquesHtml||'<tr><td colspan="2">—</td></tr>'}</table></section>` : '';
+  const seccionArbol = usaArbol ? `<section class="pa-arbol"><b>Árbol de Causa Raíz:</b><br>
       <b>Consecuencias observadas:</b> ${consecuenciasHtml}<br>
       <b>Problema:</b> ${esc(a.que_paso)||'—'}<br>
       <b>Hipótesis planteadas:</b><br>${hipotesisHtml}
     </section>` : '';
 
   document.getElementById('printArea').innerHTML = `
-    <div style="display:flex; align-items:center; gap:12px; border-bottom:2px solid #000; padding-bottom:8px; margin-bottom:10px;">
+    <div style="display:flex; align-items:center; gap:12px; border-bottom:2px solid var(--series-1); padding-bottom:8px; margin-bottom:10px;">
       <img src="${LOGO_1M_DATA_URI}" alt="Primadera" style="width:44px; height:44px; border-radius:50%; flex:0 0 auto;">
       <div>
-        <div style="font-size:11px; letter-spacing:.04em; color:#555; text-transform:uppercase;">Primadera — Gestión de Mantenimiento</div>
+        <div style="font-size:11px; letter-spacing:.04em; color:var(--series-1); text-transform:uppercase; font-weight:700;">Primadera — Gestión de Mantenimiento</div>
         <h2 style="margin:0; border:none; padding:0;">FORMATO ACR — ACCIONES CORRECTIVAS Y DE MEJORA</h2>
       </div>
     </div>
@@ -2533,16 +2605,16 @@ function renderPrintArea(){
       <b>Fuente de información:</b> ${esc((a.fuente_informacion||'').split('|').join(', '))}<br>
       <b>Metodología utilizada:</b> ${esc(metodo) || '—'}
     </section>
-    <section><b>Descripción de la no conformidad / falla:</b><br>
+    <section class="pa-desc"><b>Descripción de la no conformidad / falla:</b><br>
       Qué: ${esc(a.que_paso)}<br>Dónde: ${esc(a.donde)} — Cuándo: ${esc(a.cuando)} — Cuánto: ${esc(a.cuanto)} — Quién detectó: ${esc(a.quien_detecto)}<br>
       <b>Clasificación ISO 14224:</b> Clase de equipo: ${esc(a.iso_clase_equipo)||'—'} · Causa de falla: ${esc(a.iso_modo_falla)||'—'} · Mecanismo de falla: ${esc(a.iso_mecanismo_falla)||'—'} · Causa raíz: ${esc(a.iso_causa_raiz)||'—'}
     </section>
-    <section><b>Equipo de análisis:</b><br>${esc(a.equipo_analisis).replace(/\n/g,'<br>')}</section>
+    <section class="pa-equipo"><b>Equipo de análisis:</b><br>${esc(a.equipo_analisis).replace(/\n/g,'<br>')}</section>
     ${seccionIshikawa}${seccionIdeas}${seccionPorques}${seccionArbol}
-    <section><b>Causa raíz:</b><br>Física: ${esc(a.causa_raiz_fisica)}<br>Humana: ${esc(a.causa_raiz_humana)}<br>Latente/sistémica: ${esc(a.causa_raiz_latente)}</section>
-    <section><b>Plan de acción:</b><table><tr><th>Tipo</th><th>Acción</th><th>Fecha comprometida</th><th>Fecha de cierre</th><th>Responsable</th><th>Indicador</th><th>Estado</th></tr>${accionesHtml}</table></section>
-    <section><b>Seguimiento:</b><table><tr><th>Fecha</th><th>Comentario</th><th>Responsable</th></tr>${seguimientoHtml}</table></section>
-    <section><b>Cierre:</b> Fecha: ${a.fecha_cierre||''} — Responsable: ${esc(a.responsable_cierre)}<br>
+    <section class="pa-causaraiz"><b>Causa raíz:</b><br><span class="pa-cr-fisica">Física:</span> ${esc(a.causa_raiz_fisica)}<br><span class="pa-cr-humana">Humana:</span> ${esc(a.causa_raiz_humana)}<br><span class="pa-cr-latente">Latente/sistémica:</span> ${esc(a.causa_raiz_latente)}</section>
+    <section class="pa-plan"><b>Plan de acción:</b><table><tr><th>Tipo</th><th>Acción</th><th>Fecha comprometida</th><th>Fecha de cierre</th><th>Responsable</th><th>Indicador</th><th>Estado</th></tr>${accionesHtml}</table></section>
+    <section class="pa-seg"><b>Seguimiento:</b><table><tr><th>Fecha</th><th>Comentario</th><th>Responsable</th></tr>${seguimientoHtml}</table></section>
+    <section class="pa-cierre"><b>Cierre:</b> Fecha: ${a.fecha_cierre||''} — Responsable: ${esc(a.responsable_cierre)}<br>
       MTBF antes/después: ${a.mtbf_antes||'—'} / ${a.mtbf_despues||'—'} h — Disponibilidad antes/después: ${a.disponibilidad_antes||'—'} / ${a.disponibilidad_despues||'—'} %<br>
       Eficacia verificada: ${esc(a.eficacia_verificada)} — Evidencias: ${esc(a.ruta_evidencia)}
     </section>`;
