@@ -465,7 +465,7 @@
         <div class="card-title">3. Equipo de análisis</div>
         <div class="card-sub">Liderado por Planeación de Mantenimiento. Debe incluir mantenimiento (quien atendió la novedad), producción (operario de la línea), calidad y SST.</div>
         <div class="field"><label>Integrantes (rol — nombre, uno por línea)</label>
-          <textarea id="f_equipo_analisis" placeholder="Planeación (líder) — &#10;Mantenimiento — &#10;Producción — &#10;Calidad — &#10;SST — "></textarea>
+          <textarea id="f_equipo_analisis" style="min-height:220px;" placeholder="Planeación (líder) — &#10;Mantenimiento — &#10;Producción — &#10;Calidad — &#10;SST — "></textarea>
         </div>
       </div>
     </div>
@@ -490,7 +490,6 @@
           <div class="field"><label>Clase de equipo</label><select id="f_iso_clase"></select></div>
           <div class="field"><label>Causa de falla</label><select id="f_iso_modo"></select></div>
           <div class="field"><label>Mecanismo de falla</label><select id="f_iso_mecanismo"></select></div>
-          <div class="field"><label>Causa raíz (según equipo)</label><select id="f_iso_causa_raiz"></select></div>
         </div>
       </div>
     </div>
@@ -2032,6 +2031,14 @@ document.getElementById('btnPrevStep').addEventListener('click', ()=>{ if(state.
 document.getElementById('btnNextStep').addEventListener('click', ()=>{ if(state.wizardStep<9) showStep(state.wizardStep+1); else saveAcr(); });
 
 function esc(s){ return (s===undefined||s===null)?'':String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+/* Si "v" es una URL http/https válida la muestra como enlace clicable (útil para la ruta de
+   evidencias en el informe exportado); si no, la muestra como texto plano igual que antes. */
+function evidenciaHtml(v){
+  const s = (v===undefined||v===null) ? '' : String(v).trim();
+  if(!s) return '—';
+  if(/^https?:\/\/\S+$/i.test(s)) return `<a href="${esc(s)}" target="_blank" rel="noopener">${esc(s)}</a>`;
+  return esc(s);
+}
 function val(id){ return document.getElementById(id).value; }
 function setVal(id,v){ const el=document.getElementById(id); if(el) el.value = v||''; }
 /* Google Sheets devuelve las fechas como datetime ISO completo con hora/zona horaria
@@ -2083,7 +2090,6 @@ function fillWizardFromState(){
   populateSelect('f_iso_clase', ISO_CLASES_EQUIPO, a.iso_clase_equipo);
   populateSelect('f_iso_modo', ISO_CAUSAS_FALLA, a.iso_modo_falla);
   populateSelect('f_iso_mecanismo', ISO_MECANISMOS_FALLA, a.iso_mecanismo_falla);
-  populateSelect('f_iso_causa_raiz', ISO_CAUSAS_RAIZ, a.iso_causa_raiz);
   renderFishbone();
   renderIdeas();
   renderPorques();
@@ -2296,9 +2302,10 @@ function fishboneCatPanel(cat){
   const causas = state.causas.filter(c=>c.categoria===cat.key);
   return `<div class="fishbone-cat" style="border-left:4px solid ${cat.color};">
       <h4><span class="m-dot" style="background:${cat.color}"></span>${cat.key}</h4>
+      ${cat.ejemplo?`<div class="muted" style="font-size:11px; margin-bottom:6px;">${esc(cat.ejemplo)}</div>`:''}
       <div id="causas_${sanitizeId(cat.key)}">${causas.map(c=>causaChip(c)).join('') || '<span class="muted" style="font-size:12px;">Sin causas aún.</span>'}</div>
       <div class="dyn-row" style="margin-top:6px;">
-        <input type="text" id="new_causa_${sanitizeId(cat.key)}" placeholder="${esc(cat.ejemplo||'Agregar causa posible…')}" onkeydown="if(event.key==='Enter'){event.preventDefault(); addCausa('${cat.key}');}">
+        <input type="text" id="new_causa_${sanitizeId(cat.key)}" placeholder="Agregar causa posible…" onkeydown="if(event.key==='Enter'){event.preventDefault(); addCausa('${cat.key}');}">
         <button class="btn btn-sm" onclick="addCausa('${cat.key}')">+</button>
       </div>
     </div>`;
@@ -2534,7 +2541,6 @@ function readStepIntoState(step){
     a.que_paso=val('f_que_paso'); a.donde=val('f_donde'); a.cuando=val('f_cuando');
     a.cuanto=val('f_cuanto'); a.quien_detecto=val('f_quien_detecto');
     a.iso_clase_equipo=val('f_iso_clase'); a.iso_modo_falla=val('f_iso_modo'); a.iso_mecanismo_falla=val('f_iso_mecanismo');
-    a.iso_causa_raiz=val('f_iso_causa_raiz');
   }
   if(step===6){
     a.causa_raiz_fisica=val('f_causa_fisica'); a.causa_raiz_humana=val('f_causa_humana'); a.causa_raiz_latente=val('f_causa_latente');
@@ -2552,6 +2558,42 @@ function readStepIntoState(step){
    estando en el paso 9, que también guarda) dispare dos guardados en paralelo: como el id del ACR
    solo se conoce al responder el servidor, dos solicitudes simultáneas viajarían ambas sin id y el
    backend crearía dos ACR nuevos en vez de uno. Mientras se guarda, los botones quedan deshabilitados. */
+/* commitPendingInputs(): si el usuario escribió texto en alguna de las casillas de "agregar"
+   (6M del Ishikawa, o Consecuencia/Hipótesis/Causa raíz del Árbol) pero no le dio Enter ni clic
+   en "+", ese texto nunca entra a las listas de estado y se perdería silenciosamente al guardar
+   o exportar. Esta función lo agrega automáticamente antes de guardar/imprimir. */
+function commitPendingInputs(){
+  // Importante: primero se LEEN todos los valores pendientes (de las 6 casillas del Ishikawa y
+  // las del Árbol) y solo AL FINAL se mutan los arreglos de estado y se vuelve a renderizar.
+  // Si en cambio se agregara una por una (con addCausa/addConsecuencia/etc., que re-renderizan
+  // internamente), el primer re-render reemplaza el HTML de las demás casillas por unas nuevas y
+  // vacías, borrando el texto pendiente de las que aún no se habían leído.
+  const pendingCausas = [];
+  CATS_6M.forEach(cat=>{
+    const input = document.getElementById('new_causa_'+sanitizeId(cat.key));
+    const texto = input ? input.value.trim() : '';
+    if(texto) pendingCausas.push({categoria:cat.key, causa:texto});
+  });
+  const inC = document.getElementById('newConsecuencia');
+  const consecTexto = inC ? inC.value.trim() : '';
+  const inH = document.getElementById('newHipotesis');
+  const hipTexto = inH ? inH.value.trim() : '';
+  const pendingCausasRaiz = [];
+  ['fisica','humana','latente'].forEach(tipo=>{
+    const inCR = document.getElementById('newCR_'+tipo);
+    const texto = inCR ? inCR.value.trim() : '';
+    if(texto) pendingCausasRaiz.push({tipo, texto});
+  });
+
+  pendingCausas.forEach(p=> state.causas.push({categoria:p.categoria, causa:p.causa, es_raiz:false}));
+  if(consecTexto) state.arbolConsecuencias.push({id:tmpId('CNS'), texto:consecTexto});
+  if(hipTexto) state.arbolHipotesis.push({id:tmpId('HYP'), texto:hipTexto, estado:'Sin evaluar'});
+  pendingCausasRaiz.forEach(p=> state.arbolCausasRaiz.push({id:tmpId('CR'), tipo_causa:p.tipo, texto:p.texto}));
+
+  if(pendingCausas.length) renderFishbone();
+  if(consecTexto || hipTexto || pendingCausasRaiz.length) renderArbolCausaRaiz();
+}
+
 document.getElementById('btnSaveAcr').addEventListener('click', saveAcr);
 async function saveAcr(){
   if(state._saving) return;
@@ -2560,6 +2602,7 @@ async function saveAcr(){
   const prevSaveLabel = btnSave.textContent;
   btnSave.disabled = true; btnSave.textContent = 'Guardando…';
   btnNext.disabled = true;
+  commitPendingInputs();
   readStepIntoState(state.wizardStep);
   try{
     const arbolCausaRaiz = [
@@ -2584,10 +2627,80 @@ async function saveAcr(){
    IMPRESIÓN / EXPORTAR (formato equivalente a Formato ACR)
    ========================================================================== */
 document.getElementById('btnPrint').addEventListener('click', ()=>{
+  commitPendingInputs();
   readStepIntoState(state.wizardStep);
   renderPrintArea();
   window.print();
 });
+/* ---- Diagramas visuales para el informe exportado (versión de solo lectura, sin
+   inputs ni botones, reutilizando la misma geometría/estilos del diagrama en pantalla) ---- */
+function fishboneCatPanelPrint(cat){
+  const causas = state.causas.filter(c=>c.categoria===cat.key);
+  const items = causas.map(c=>`<div style="font-size:11px; padding:2px 0;">• ${esc(c.causa)}${c.es_raiz?' <b>(posible causa raíz)</b>':''}</div>`).join('')
+    || '<div class="muted" style="font-size:11px;">Sin causas.</div>';
+  return `<div style="border:1px solid var(--border); border-left:4px solid ${cat.color}; border-radius:6px; padding:6px 8px; break-inside:avoid;">
+      <div style="font-weight:700; font-size:11.5px; margin-bottom:3px;">${esc(cat.key)}</div>
+      ${items}
+    </div>`;
+}
+function renderFishboneDiagramHtml(){
+  const top = CATS_6M.slice(0,3), bottom = CATS_6M.slice(3,6);
+  const problemaTxt = (state.acr && state.acr.que_paso) ? esc(state.acr.que_paso) : '—';
+  const w=720, h=210, spineY=105;
+  const topX=[150,320,490], botX=[230,400,570];
+  const spineColor = resolveVar('var(--text-secondary)');
+  let bones = '';
+  top.forEach((cat,i)=>{ bones += `<line x1="${topX[i]}" y1="${spineY}" x2="${topX[i]-90}" y2="28" stroke="${resolveVar(cat.color)}" stroke-width="3"></line>`; });
+  bottom.forEach((cat,i)=>{ bones += `<line x1="${botX[i]}" y1="${spineY}" x2="${botX[i]-90}" y2="${h-14}" stroke="${resolveVar(cat.color)}" stroke-width="3"></line>`; });
+  const svg = `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; display:block;">
+      <defs><marker id="fishArrowPrint" markerWidth="16" markerHeight="16" refX="11" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 Z" fill="${spineColor}"></path></marker></defs>
+      ${bones}
+      <line x1="28" y1="${spineY}" x2="${w-30}" y2="${spineY}" stroke="${spineColor}" stroke-width="4" marker-end="url(#fishArrowPrint)"></line>
+    </svg>`;
+  return `<div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+      <div style="flex:1; min-width:0;">${svg}</div>
+      <div style="flex:0 0 160px; border:2px solid ${spineColor}; border-radius:8px; padding:8px 10px; font-size:11px;">
+        <div style="font-size:9.5px; text-transform:uppercase; letter-spacing:.04em; margin-bottom:4px; font-weight:700;">Problema</div>
+        ${problemaTxt}
+      </div>
+    </div>
+    <div class="grid grid-3" style="gap:6px;">${top.map(fishboneCatPanelPrint).join('')}</div>
+    <div class="grid grid-3" style="gap:6px; margin-top:6px;">${bottom.map(fishboneCatPanelPrint).join('')}</div>`;
+}
+function renderArbolDiagramHtml(){
+  const a = state.acr;
+  const problemaTxt = (a && a.que_paso) ? esc(a.que_paso) : '<span class="muted">Sin descripción aún.</span>';
+  const consecHtml = state.arbolConsecuencias.map(c=>`<span class="chip">${esc(c.texto)}</span>`).join('')
+    || '<span class="muted" style="font-size:12px;">Sin consecuencias registradas.</span>';
+  const hipHtml = state.arbolHipotesis.map(h=>{
+    const estado = h.estado || 'Sin evaluar';
+    const estadoClass = estado==='Confirmada' ? 'confirmada' : estado==='Descartada' ? 'descartada' : 'sin-evaluar';
+    return `<div class="hipotesis-box ${estado==='Descartada'?'descartada':''}" style="break-inside:avoid;">
+        <span class="hip-badge ${estadoClass}">${esc(estado)}</span>
+        <div style="font-size:12.5px; margin-top:4px;">${esc(h.texto)}</div>
+      </div>`;
+  }).join('') || '<span class="muted" style="font-size:12px;">Aún no hay hipótesis registradas.</span>';
+  const causasHtml = state.arbolCausasRaiz.map(c=>{
+    const info = TIPO_CAUSA_INFO[c.tipo_causa] || {label:c.tipo_causa};
+    return `<div class="causa-box ${c.tipo_causa}" style="break-inside:avoid;">
+        <div class="causa-tipo">${info.label}</div>
+        <div class="causa-txt">${esc(c.texto)}</div>
+      </div>`;
+  }).join('') || '<span class="muted" style="font-size:12px;">Sin causas raíz registradas.</span>';
+  return `<div class="tree">
+      <div class="tree-label">Consecuencias observadas</div>
+      <div class="chip-list">${consecHtml}</div>
+      <div class="tree-connector">↓</div>
+      <div class="tree-label">Problema</div>
+      <div class="problema-box">${problemaTxt}</div>
+      <div class="tree-connector">↓</div>
+      <div class="tree-label">Hipótesis planteadas</div>
+      <div class="tree-row">${hipHtml}</div>
+      <div class="tree-connector">↓</div>
+      <div class="tree-label">Causas raíz (Física / Humana / Latente)</div>
+      <div class="causa-row">${causasHtml}</div>
+    </div>`;
+}
 function renderPrintArea(){
   const a = state.acr;
   const metodo = a.metodologia || '';
@@ -2604,26 +2717,33 @@ function renderPrintArea(){
   const porquesHtml = state.porques.map(p=>`<tr><td>${p.nivel}. ¿Por qué ${esc(p.pregunta)}?</td><td>R/ ${esc(p.respuesta)}</td></tr>`).join('');
   const ideasHtml = state.ideas.map((i,idx)=>`${idx+1}. ${esc(i.idea)}`).join('<br>');
   const consecuenciasHtml = state.arbolConsecuencias.map(c=>esc(c.texto)).join('; ') || '—';
-  const hipotesisHtml = state.arbolHipotesis.map(h=>{
-    const causas = state.arbolCausasRaiz.filter(c=>c.hipotesis_id===h.id);
-    const causasHtmlArbol = causas.length
-      ? '<ul>'+causas.map(c=>`<li>[${(TIPO_CAUSA_INFO[c.tipo_causa]||{}).label||c.tipo_causa}] ${esc(c.texto)}</li>`).join('')+'</ul>'
-      : '';
-    return `<div style="margin-bottom:6px;"><b>${esc(h.texto)}</b> — ${esc(h.estado||'Sin evaluar')}${causasHtmlArbol}</div>`;
-  }).join('') || '—';
+  const hipotesisHtml = state.arbolHipotesis.map(h=>
+    `<div style="margin-bottom:4px;"><b>${esc(h.texto)}</b> — ${esc(h.estado||'Sin evaluar')}</div>`
+  ).join('') || '—';
+  const causasRaizArbolHtml = state.arbolCausasRaiz.length
+    ? '<ul style="margin:4px 0 0 18px;">'+state.arbolCausasRaiz.map(c=>`<li>[${(TIPO_CAUSA_INFO[c.tipo_causa]||{}).label||c.tipo_causa}] ${esc(c.texto)}</li>`).join('')+'</ul>'
+    : '—';
   const pillTipo = {'Correctiva':'pa-pill-correctiva','Preventiva':'pa-pill-preventiva','Mejora':'pa-pill-mejora'};
   const pillEstadoAccion = {'Cerrada':'pa-pill-cerrada','Abierta':'pa-pill-abierta','En proceso':'pa-pill-proceso'};
   const accionesHtml = state.acciones.map(x=>`<tr><td><span class="pa-pill ${pillTipo[x.tipo]||'pa-pill-proceso'}">${esc(x.tipo)}</span></td><td>${esc(x.accion)}</td><td>${fmtDate(x.fecha_programada)}</td><td>${fmtDate(x.fecha_cierre)}</td><td>${esc(x.responsable)}</td><td>${esc(x.indicador)}</td><td><span class="pa-pill ${pillEstadoAccion[x.estado]||'pa-pill-proceso'}">${esc(x.estado)}</span></td></tr>`).join('');
   const seguimientoHtml = state.seguimiento.map(s=>`<tr><td>${fmtDate(s.fecha)}</td><td>${esc(s.comentario)}</td><td>${esc(s.responsable)}</td></tr>`).join('');
 
   // Nota: solo se incluye la sección de la herramienta marcada en "Metodología utilizada" (paso 2).
-  const seccionIshikawa = usaIshikawa ? `<section class="pa-arbol"><b>Diagrama espina de pescado (Ishikawa):</b><br>${causasHtml||'—'}</section>` : '';
+  // Cada herramienta se exporta con su diagrama visual (igual al de pantalla) y además el resumen en texto.
+  const seccionIshikawa = usaIshikawa ? `<section class="pa-arbol"><b>Diagrama espina de pescado (Ishikawa):</b>
+      <div style="margin-top:8px;">${renderFishboneDiagramHtml()}</div>
+      <div style="margin-top:8px; font-size:11.5px;">${causasHtml||'—'}</div>
+    </section>` : '';
   const seccionIdeas = usaIdeas ? `<section class="pa-arbol"><b>Lluvia de ideas:</b><br>${ideasHtml||'—'}</section>` : '';
   const seccionPorques = usaPorques ? `<section class="pa-arbol"><b>5 Porqués:</b><table>${porquesHtml||'<tr><td colspan="2">—</td></tr>'}</table></section>` : '';
-  const seccionArbol = usaArbol ? `<section class="pa-arbol"><b>Árbol de Causa Raíz:</b><br>
-      <b>Consecuencias observadas:</b> ${consecuenciasHtml}<br>
-      <b>Problema:</b> ${esc(a.que_paso)||'—'}<br>
-      <b>Hipótesis planteadas:</b><br>${hipotesisHtml}
+  const seccionArbol = usaArbol ? `<section class="pa-arbol"><b>Árbol de Causa Raíz:</b>
+      <div style="margin-top:8px;">${renderArbolDiagramHtml()}</div>
+      <div style="margin-top:8px; font-size:11.5px;">
+        <b>Consecuencias observadas:</b> ${consecuenciasHtml}<br>
+        <b>Problema:</b> ${esc(a.que_paso)||'—'}<br>
+        <b>Hipótesis planteadas:</b> ${hipotesisHtml}
+        <b>Causas raíz:</b>${causasRaizArbolHtml}
+      </div>
     </section>` : '';
 
   document.getElementById('printArea').innerHTML = `
@@ -2643,16 +2763,14 @@ function renderPrintArea(){
     </section>
     <section class="pa-desc"><b>Descripción de la no conformidad / falla:</b><br>
       Qué: ${esc(a.que_paso)}<br>Dónde: ${esc(a.donde)} — Cuándo: ${esc(a.cuando)} — Cuánto: ${esc(a.cuanto)} — Quién detectó: ${esc(a.quien_detecto)}<br>
-      <b>Clasificación ISO 14224:</b> Clase de equipo: ${esc(a.iso_clase_equipo)||'—'} · Causa de falla: ${esc(a.iso_modo_falla)||'—'} · Mecanismo de falla: ${esc(a.iso_mecanismo_falla)||'—'} · Causa raíz: ${esc(a.iso_causa_raiz)||'—'}
+      <b>Clasificación ISO 14224:</b> Clase de equipo: ${esc(a.iso_clase_equipo)||'—'} · Causa de falla: ${esc(a.iso_modo_falla)||'—'} · Mecanismo de falla: ${esc(a.iso_mecanismo_falla)||'—'}
     </section>
     <section class="pa-equipo"><b>Equipo de análisis:</b><br>${esc(a.equipo_analisis).replace(/\n/g,'<br>')}</section>
     ${seccionIshikawa}${seccionIdeas}${seccionPorques}${seccionArbol}
     <section class="pa-causaraiz"><b>Causa raíz:</b><br><span class="pa-cr-fisica">Física:</span> ${esc(a.causa_raiz_fisica)}<br><span class="pa-cr-humana">Humana:</span> ${esc(a.causa_raiz_humana)}<br><span class="pa-cr-latente">Latente/sistémica:</span> ${esc(a.causa_raiz_latente)}</section>
     <section class="pa-plan"><b>Plan de acción:</b><table><tr><th>Tipo</th><th>Acción</th><th>Fecha comprometida</th><th>Fecha de cierre</th><th>Responsable</th><th>Indicador</th><th>Estado</th></tr>${accionesHtml}</table></section>
     <section class="pa-seg"><b>Seguimiento:</b><table><tr><th>Fecha</th><th>Comentario</th><th>Responsable</th></tr>${seguimientoHtml}</table></section>
-    <section class="pa-cierre"><b>Cierre:</b> Fecha: ${fmtDate(a.fecha_cierre)} — Responsable: ${esc(a.responsable_cierre)}<br>
-      MTBF antes/después: ${a.mtbf_antes||'—'} / ${a.mtbf_despues||'—'} h — Disponibilidad antes/después: ${a.disponibilidad_antes||'—'} / ${a.disponibilidad_despues||'—'} %<br>
-      Eficacia verificada: ${esc(a.eficacia_verificada)} — Evidencias: ${esc(a.ruta_evidencia)}
+    <section class="pa-cierre"><b>Cierre:</b> Fecha de cierre: ${fmtDate(a.fecha_cierre)} — Evidencias: ${evidenciaHtml(a.ruta_evidencia)}
     </section>`;
   document.getElementById('printArea').classList.add('show');
 }
