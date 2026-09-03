@@ -2264,19 +2264,64 @@ function evaluateCriteria(){
   state._critRep=critRep; state._critCrit=critCrit; state._critEco=critEco; state._critProd=critProd;
 }
 
+/* Dibuja, a lo largo de una línea del diagrama de Ishikawa (spine->punta de una M), pequeñas
+   "ramitas" perpendiculares con el texto COMPLETO de cada causa registrada en esa categoría
+   (se envuelve en varias líneas, sin recortar). rowUp=true para las 3 M de arriba (las ramitas
+   apuntan hacia arriba), false para las de abajo. Se muestran máximo 3 causas por rama, bien
+   separadas para que sus bloques de texto no se encimen; el resto queda indicado como "(+N)"
+   y el listado completo sigue disponible en la caja de la categoría debajo del diagrama. */
+function fishboneTwigsSvg(causas, x1, y1, x2, y2, rowUp, color){
+  if(!causas.length) return '';
+  const dx=x2-x1, dy=y2-y1, len=Math.hypot(dx,dy)||1;
+  const ux=dx/len, uy=dy/len;
+  let px=-uy, py=ux;
+  if(rowUp && py>0){ px=-px; py=-py; }
+  if(!rowUp && py<0){ px=-px; py=-py; }
+  const CAP=3;
+  const shown = causas.slice(0,CAP);
+  const extra = causas.length - shown.length;
+  const tickLen=10, lineHeight=11;
+  let out='';
+  shown.forEach((c,i)=>{
+    const tt = 0.14 + 0.72*((i+1)/(shown.length+1));
+    const bx=x1+dx*tt, by=y1+dy*tt;
+    const tx=bx+px*tickLen, ty=by+py*tickLen;
+    const lx=bx+px*(tickLen+3), ly=by+py*(tickLen+3);
+    const anchor = px>0.15 ? 'start' : (px<-0.15 ? 'end' : 'middle');
+    let txt = String(c.causa||'').trim();
+    if(extra>0 && i===shown.length-1) txt += ` (+${extra})`;
+    const lines = wrapChartLabel(txt, 17, 30);
+    // Si las ramitas apuntan hacia arriba, el bloque de texto crece hacia arriba desde el punto
+    // (para que quede "sobre" la línea igual que en pantalla); si apuntan hacia abajo, crece hacia abajo.
+    const firstLineY = rowUp ? ly - (lines.length-1)*lineHeight : ly;
+    out += `<line x1="${bx.toFixed(1)}" y1="${by.toFixed(1)}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="${color}" stroke-width="1.2" opacity="0.75"></line>`;
+    out += `<text text-anchor="${anchor}" font-size="9" fill="${color}" opacity="0.9">${
+      lines.map((ln,li)=>`<tspan x="${lx.toFixed(1)}" y="${(firstLineY+li*lineHeight+3).toFixed(1)}">${esc(ln)}</tspan>`).join('')
+    }</text>`;
+  });
+  return out;
+}
 /* ---- Paso 5: Ishikawa (diagrama de espina de pescado interactivo) ---- */
 function renderFishbone(){
   const top = CATS_6M.slice(0,3), bottom = CATS_6M.slice(3,6);
   const problemaTxt = (state.acr && state.acr.que_paso) ? esc(state.acr.que_paso) : '<span class="muted">Sin descripción aún (paso 4: ¿Qué pasó?).</span>';
-  const w=720, h=210, spineY=105;
+  const w=720, h=420, spineY=210;
   const topX=[150,320,490], botX=[230,400,570];
   const spineColor = resolveVar('var(--text-secondary)');
   let bones = '';
   top.forEach((cat,i)=>{
-    bones += `<line x1="${topX[i]}" y1="${spineY}" x2="${topX[i]-90}" y2="28" stroke="${resolveVar(cat.color)}" stroke-width="3"></line>`;
+    const lx = topX[i]-90, color = resolveVar(cat.color);
+    const causas = state.causas.filter(c=>c.categoria===cat.key);
+    bones += `<line x1="${topX[i]}" y1="${spineY}" x2="${lx}" y2="60" stroke="${color}" stroke-width="3"></line>`;
+    bones += `<text x="${lx}" y="44" text-anchor="middle" font-size="12" font-weight="700" fill="${color}">${esc(cat.key)}</text>`;
+    bones += fishboneTwigsSvg(causas, topX[i], spineY, lx, 60, true, color);
   });
   bottom.forEach((cat,i)=>{
-    bones += `<line x1="${botX[i]}" y1="${spineY}" x2="${botX[i]-90}" y2="${h-14}" stroke="${resolveVar(cat.color)}" stroke-width="3"></line>`;
+    const lx = botX[i]-90, color = resolveVar(cat.color);
+    const causas = state.causas.filter(c=>c.categoria===cat.key);
+    bones += `<line x1="${botX[i]}" y1="${spineY}" x2="${lx}" y2="${h-60}" stroke="${color}" stroke-width="3"></line>`;
+    bones += `<text x="${lx}" y="${h-30}" text-anchor="middle" font-size="12" font-weight="700" fill="${color}">${esc(cat.key)}</text>`;
+    bones += fishboneTwigsSvg(causas, botX[i], spineY, lx, h-60, false, color);
   });
   const svg = `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; display:block;">
       <defs>
@@ -2634,24 +2679,27 @@ document.getElementById('btnPrint').addEventListener('click', ()=>{
 });
 /* ---- Diagramas visuales para el informe exportado (versión de solo lectura, sin
    inputs ni botones, reutilizando la misma geometría/estilos del diagrama en pantalla) ---- */
-function fishboneCatPanelPrint(cat){
-  const causas = state.causas.filter(c=>c.categoria===cat.key);
-  const items = causas.map(c=>`<div style="font-size:11px; padding:2px 0;">• ${esc(c.causa)}${c.es_raiz?' <b>(posible causa raíz)</b>':''}</div>`).join('')
-    || '<div class="muted" style="font-size:11px;">Sin causas.</div>';
-  return `<div style="border:1px solid var(--border); border-left:4px solid ${cat.color}; border-radius:6px; padding:6px 8px; break-inside:avoid;">
-      <div style="font-weight:700; font-size:11.5px; margin-bottom:3px;">${esc(cat.key)}</div>
-      ${items}
-    </div>`;
-}
 function renderFishboneDiagramHtml(){
   const top = CATS_6M.slice(0,3), bottom = CATS_6M.slice(3,6);
   const problemaTxt = (state.acr && state.acr.que_paso) ? esc(state.acr.que_paso) : '—';
-  const w=720, h=210, spineY=105;
+  const w=720, h=420, spineY=210;
   const topX=[150,320,490], botX=[230,400,570];
   const spineColor = resolveVar('var(--text-secondary)');
   let bones = '';
-  top.forEach((cat,i)=>{ bones += `<line x1="${topX[i]}" y1="${spineY}" x2="${topX[i]-90}" y2="28" stroke="${resolveVar(cat.color)}" stroke-width="3"></line>`; });
-  bottom.forEach((cat,i)=>{ bones += `<line x1="${botX[i]}" y1="${spineY}" x2="${botX[i]-90}" y2="${h-14}" stroke="${resolveVar(cat.color)}" stroke-width="3"></line>`; });
+  top.forEach((cat,i)=>{
+    const lx = topX[i]-90, color = resolveVar(cat.color);
+    const causas = state.causas.filter(c=>c.categoria===cat.key);
+    bones += `<line x1="${topX[i]}" y1="${spineY}" x2="${lx}" y2="60" stroke="${color}" stroke-width="3"></line>`;
+    bones += `<text x="${lx}" y="44" text-anchor="middle" font-size="12" font-weight="700" fill="${color}">${esc(cat.key)}</text>`;
+    bones += fishboneTwigsSvg(causas, topX[i], spineY, lx, 60, true, color);
+  });
+  bottom.forEach((cat,i)=>{
+    const lx = botX[i]-90, color = resolveVar(cat.color);
+    const causas = state.causas.filter(c=>c.categoria===cat.key);
+    bones += `<line x1="${botX[i]}" y1="${spineY}" x2="${lx}" y2="${h-60}" stroke="${color}" stroke-width="3"></line>`;
+    bones += `<text x="${lx}" y="${h-30}" text-anchor="middle" font-size="12" font-weight="700" fill="${color}">${esc(cat.key)}</text>`;
+    bones += fishboneTwigsSvg(causas, botX[i], spineY, lx, h-60, false, color);
+  });
   const svg = `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; display:block;">
       <defs><marker id="fishArrowPrint" markerWidth="16" markerHeight="16" refX="11" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 Z" fill="${spineColor}"></path></marker></defs>
       ${bones}
@@ -2663,9 +2711,7 @@ function renderFishboneDiagramHtml(){
         <div style="font-size:9.5px; text-transform:uppercase; letter-spacing:.04em; margin-bottom:4px; font-weight:700;">Problema</div>
         ${problemaTxt}
       </div>
-    </div>
-    <div class="grid grid-3" style="gap:6px;">${top.map(fishboneCatPanelPrint).join('')}</div>
-    <div class="grid grid-3" style="gap:6px; margin-top:6px;">${bottom.map(fishboneCatPanelPrint).join('')}</div>`;
+    </div>`;
 }
 function renderArbolDiagramHtml(){
   const a = state.acr;
@@ -2709,20 +2755,8 @@ function renderPrintArea(){
   const usaPorques = metodo === '5 Porqué';
   const usaArbol = metodo === 'Árbol de Causa Raíz';
 
-  const causasHtml = CATS_6M.map(cat=>{
-    const items = state.causas.filter(c=>c.categoria===cat.key);
-    if(!items.length) return '';
-    return `<b>${cat.key}:</b> ${items.map(c=>esc(c.causa)+(c.es_raiz?' (posible causa raíz)':'')).join('; ')}<br>`;
-  }).join('');
   const porquesHtml = state.porques.map(p=>`<tr><td>${p.nivel}. ¿Por qué ${esc(p.pregunta)}?</td><td>R/ ${esc(p.respuesta)}</td></tr>`).join('');
   const ideasHtml = state.ideas.map((i,idx)=>`${idx+1}. ${esc(i.idea)}`).join('<br>');
-  const consecuenciasHtml = state.arbolConsecuencias.map(c=>esc(c.texto)).join('; ') || '—';
-  const hipotesisHtml = state.arbolHipotesis.map(h=>
-    `<div style="margin-bottom:4px;"><b>${esc(h.texto)}</b> — ${esc(h.estado||'Sin evaluar')}</div>`
-  ).join('') || '—';
-  const causasRaizArbolHtml = state.arbolCausasRaiz.length
-    ? '<ul style="margin:4px 0 0 18px;">'+state.arbolCausasRaiz.map(c=>`<li>[${(TIPO_CAUSA_INFO[c.tipo_causa]||{}).label||c.tipo_causa}] ${esc(c.texto)}</li>`).join('')+'</ul>'
-    : '—';
   const pillTipo = {'Correctiva':'pa-pill-correctiva','Preventiva':'pa-pill-preventiva','Mejora':'pa-pill-mejora'};
   const pillEstadoAccion = {'Cerrada':'pa-pill-cerrada','Abierta':'pa-pill-abierta','En proceso':'pa-pill-proceso'};
   const accionesHtml = state.acciones.map(x=>`<tr><td><span class="pa-pill ${pillTipo[x.tipo]||'pa-pill-proceso'}">${esc(x.tipo)}</span></td><td>${esc(x.accion)}</td><td>${fmtDate(x.fecha_programada)}</td><td>${fmtDate(x.fecha_cierre)}</td><td>${esc(x.responsable)}</td><td>${esc(x.indicador)}</td><td><span class="pa-pill ${pillEstadoAccion[x.estado]||'pa-pill-proceso'}">${esc(x.estado)}</span></td></tr>`).join('');
@@ -2732,18 +2766,11 @@ function renderPrintArea(){
   // Cada herramienta se exporta con su diagrama visual (igual al de pantalla) y además el resumen en texto.
   const seccionIshikawa = usaIshikawa ? `<section class="pa-arbol"><b>Diagrama espina de pescado (Ishikawa):</b>
       <div style="margin-top:8px;">${renderFishboneDiagramHtml()}</div>
-      <div style="margin-top:8px; font-size:11.5px;">${causasHtml||'—'}</div>
     </section>` : '';
   const seccionIdeas = usaIdeas ? `<section class="pa-arbol"><b>Lluvia de ideas:</b><br>${ideasHtml||'—'}</section>` : '';
   const seccionPorques = usaPorques ? `<section class="pa-arbol"><b>5 Porqués:</b><table>${porquesHtml||'<tr><td colspan="2">—</td></tr>'}</table></section>` : '';
   const seccionArbol = usaArbol ? `<section class="pa-arbol"><b>Árbol de Causa Raíz:</b>
       <div style="margin-top:8px;">${renderArbolDiagramHtml()}</div>
-      <div style="margin-top:8px; font-size:11.5px;">
-        <b>Consecuencias observadas:</b> ${consecuenciasHtml}<br>
-        <b>Problema:</b> ${esc(a.que_paso)||'—'}<br>
-        <b>Hipótesis planteadas:</b> ${hipotesisHtml}
-        <b>Causas raíz:</b>${causasRaizArbolHtml}
-      </div>
     </section>` : '';
 
   document.getElementById('printArea').innerHTML = `
@@ -2787,3 +2814,4 @@ function renderPrintArea(){
 </script>
 </body>
 </html>
+
