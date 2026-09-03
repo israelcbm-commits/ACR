@@ -2264,12 +2264,13 @@ function evaluateCriteria(){
   state._critRep=critRep; state._critCrit=critCrit; state._critEco=critEco; state._critProd=critProd;
 }
 
-/* Dibuja, a lo largo de una línea del diagrama de Ishikawa (spine->punta de una M), pequeñas
-   "ramitas" perpendiculares con el texto COMPLETO de cada causa registrada en esa categoría
-   (se envuelve en varias líneas, sin recortar). rowUp=true para las 3 M de arriba (las ramitas
-   apuntan hacia arriba), false para las de abajo. Se muestran máximo 3 causas por rama, bien
-   separadas para que sus bloques de texto no se encimen; el resto queda indicado como "(+N)"
-   y el listado completo sigue disponible en la caja de la categoría debajo del diagrama. */
+/* Dibuja, a lo largo de una línea del diagrama de Ishikawa (spine->punta de una M), el texto
+   COMPLETO de cada causa registrada en esa categoría (envuelto en varias líneas, sin recortar).
+   rowUp=true para las 3 M de arriba (las causas se apilan hacia arriba), false para las de abajo.
+   Cada bloque de causa se apila justo después del anterior (según cuántas líneas haya ocupado, no
+   una posición fija), así nunca se encima con el siguiente sin importar el largo del texto. Se
+   muestran máximo 3 causas por rama; el resto queda indicado como "(+N)" y el listado completo
+   sigue disponible en la caja de la categoría debajo del diagrama. */
 function fishboneTwigsSvg(causas, x1, y1, x2, y2, rowUp, color){
   if(!causas.length) return '';
   const dx=x2-x1, dy=y2-y1, len=Math.hypot(dx,dy)||1;
@@ -2280,23 +2281,34 @@ function fishboneTwigsSvg(causas, x1, y1, x2, y2, rowUp, color){
   const CAP=3;
   const shown = causas.slice(0,CAP);
   const extra = causas.length - shown.length;
-  const tickLen=10, lineHeight=11;
+  const tickLen=10, lineHeight=11, gap=7;
   let out='';
+  let edge = null; // borde (top si rowUp, bottom si no) del último bloque ya colocado
   shown.forEach((c,i)=>{
     const tt = 0.14 + 0.72*((i+1)/(shown.length+1));
     const bx=x1+dx*tt, by=y1+dy*tt;
-    const tx=bx+px*tickLen, ty=by+py*tickLen;
     const lx=bx+px*(tickLen+3), ly=by+py*(tickLen+3);
     const anchor = px>0.15 ? 'start' : (px<-0.15 ? 'end' : 'middle');
     let txt = String(c.causa||'').trim();
     if(extra>0 && i===shown.length-1) txt += ` (+${extra})`;
     const lines = wrapChartLabel(txt, 17, 30);
-    // Si las ramitas apuntan hacia arriba, el bloque de texto crece hacia arriba desde el punto
-    // (para que quede "sobre" la línea igual que en pantalla); si apuntan hacia abajo, crece hacia abajo.
-    const firstLineY = rowUp ? ly - (lines.length-1)*lineHeight : ly;
-    out += `<line x1="${bx.toFixed(1)}" y1="${by.toFixed(1)}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="${color}" stroke-width="1.2" opacity="0.75"></line>`;
+    const blockSpan = lines.length*lineHeight;
+    let top, bottom, firstLineY;
+    if(rowUp){
+      bottom = (edge===null) ? ly : edge - gap;
+      top = bottom - blockSpan;
+      firstLineY = top + lineHeight;
+      edge = top;
+    } else {
+      top = (edge===null) ? ly : edge + gap;
+      bottom = top + blockSpan;
+      firstLineY = top + lineHeight;
+      edge = bottom;
+    }
+    const tickTargetY = rowUp ? bottom : top;
+    out += `<line x1="${bx.toFixed(1)}" y1="${by.toFixed(1)}" x2="${lx.toFixed(1)}" y2="${tickTargetY.toFixed(1)}" stroke="${color}" stroke-width="1.2" opacity="0.6"></line>`;
     out += `<text text-anchor="${anchor}" font-size="9" fill="${color}" opacity="0.9">${
-      lines.map((ln,li)=>`<tspan x="${lx.toFixed(1)}" y="${(firstLineY+li*lineHeight+3).toFixed(1)}">${esc(ln)}</tspan>`).join('')
+      lines.map((ln,li)=>`<tspan x="${lx.toFixed(1)}" y="${(firstLineY+li*lineHeight).toFixed(1)}">${esc(ln)}</tspan>`).join('')
     }</text>`;
   });
   return out;
@@ -2305,23 +2317,23 @@ function fishboneTwigsSvg(causas, x1, y1, x2, y2, rowUp, color){
 function renderFishbone(){
   const top = CATS_6M.slice(0,3), bottom = CATS_6M.slice(3,6);
   const problemaTxt = (state.acr && state.acr.que_paso) ? esc(state.acr.que_paso) : '<span class="muted">Sin descripción aún (paso 4: ¿Qué pasó?).</span>';
-  const w=720, h=420, spineY=210;
+  const w=720, h=560, spineY=280;
   const topX=[150,320,490], botX=[230,400,570];
   const spineColor = resolveVar('var(--text-secondary)');
   let bones = '';
   top.forEach((cat,i)=>{
     const lx = topX[i]-90, color = resolveVar(cat.color);
     const causas = state.causas.filter(c=>c.categoria===cat.key);
-    bones += `<line x1="${topX[i]}" y1="${spineY}" x2="${lx}" y2="60" stroke="${color}" stroke-width="3"></line>`;
-    bones += `<text x="${lx}" y="44" text-anchor="middle" font-size="12" font-weight="700" fill="${color}">${esc(cat.key)}</text>`;
-    bones += fishboneTwigsSvg(causas, topX[i], spineY, lx, 60, true, color);
+    bones += `<line x1="${topX[i]}" y1="${spineY}" x2="${lx}" y2="80" stroke="${color}" stroke-width="3"></line>`;
+    bones += `<text x="${lx}" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="${color}">${esc(cat.key)}</text>`;
+    bones += fishboneTwigsSvg(causas, topX[i], spineY, lx, 80, true, color);
   });
   bottom.forEach((cat,i)=>{
     const lx = botX[i]-90, color = resolveVar(cat.color);
     const causas = state.causas.filter(c=>c.categoria===cat.key);
-    bones += `<line x1="${botX[i]}" y1="${spineY}" x2="${lx}" y2="${h-60}" stroke="${color}" stroke-width="3"></line>`;
-    bones += `<text x="${lx}" y="${h-30}" text-anchor="middle" font-size="12" font-weight="700" fill="${color}">${esc(cat.key)}</text>`;
-    bones += fishboneTwigsSvg(causas, botX[i], spineY, lx, h-60, false, color);
+    bones += `<line x1="${botX[i]}" y1="${spineY}" x2="${lx}" y2="${h-80}" stroke="${color}" stroke-width="3"></line>`;
+    bones += `<text x="${lx}" y="${h-50}" text-anchor="middle" font-size="12" font-weight="700" fill="${color}">${esc(cat.key)}</text>`;
+    bones += fishboneTwigsSvg(causas, botX[i], spineY, lx, h-80, false, color);
   });
   const svg = `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; display:block;">
       <defs>
@@ -2682,23 +2694,23 @@ document.getElementById('btnPrint').addEventListener('click', ()=>{
 function renderFishboneDiagramHtml(){
   const top = CATS_6M.slice(0,3), bottom = CATS_6M.slice(3,6);
   const problemaTxt = (state.acr && state.acr.que_paso) ? esc(state.acr.que_paso) : '—';
-  const w=720, h=420, spineY=210;
+  const w=720, h=560, spineY=280;
   const topX=[150,320,490], botX=[230,400,570];
   const spineColor = resolveVar('var(--text-secondary)');
   let bones = '';
   top.forEach((cat,i)=>{
     const lx = topX[i]-90, color = resolveVar(cat.color);
     const causas = state.causas.filter(c=>c.categoria===cat.key);
-    bones += `<line x1="${topX[i]}" y1="${spineY}" x2="${lx}" y2="60" stroke="${color}" stroke-width="3"></line>`;
-    bones += `<text x="${lx}" y="44" text-anchor="middle" font-size="12" font-weight="700" fill="${color}">${esc(cat.key)}</text>`;
-    bones += fishboneTwigsSvg(causas, topX[i], spineY, lx, 60, true, color);
+    bones += `<line x1="${topX[i]}" y1="${spineY}" x2="${lx}" y2="80" stroke="${color}" stroke-width="3"></line>`;
+    bones += `<text x="${lx}" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="${color}">${esc(cat.key)}</text>`;
+    bones += fishboneTwigsSvg(causas, topX[i], spineY, lx, 80, true, color);
   });
   bottom.forEach((cat,i)=>{
     const lx = botX[i]-90, color = resolveVar(cat.color);
     const causas = state.causas.filter(c=>c.categoria===cat.key);
-    bones += `<line x1="${botX[i]}" y1="${spineY}" x2="${lx}" y2="${h-60}" stroke="${color}" stroke-width="3"></line>`;
-    bones += `<text x="${lx}" y="${h-30}" text-anchor="middle" font-size="12" font-weight="700" fill="${color}">${esc(cat.key)}</text>`;
-    bones += fishboneTwigsSvg(causas, botX[i], spineY, lx, h-60, false, color);
+    bones += `<line x1="${botX[i]}" y1="${spineY}" x2="${lx}" y2="${h-80}" stroke="${color}" stroke-width="3"></line>`;
+    bones += `<text x="${lx}" y="${h-50}" text-anchor="middle" font-size="12" font-weight="700" fill="${color}">${esc(cat.key)}</text>`;
+    bones += fishboneTwigsSvg(causas, botX[i], spineY, lx, h-80, false, color);
   });
   const svg = `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; display:block;">
       <defs><marker id="fishArrowPrint" markerWidth="16" markerHeight="16" refX="11" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 Z" fill="${spineColor}"></path></marker></defs>
@@ -2814,4 +2826,3 @@ function renderPrintArea(){
 </script>
 </body>
 </html>
-
